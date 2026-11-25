@@ -1,0 +1,6 @@
+ATTENTION : validation physique invalidée après découverte du mauvais raccord des numérotations FSI. Les chiffres ci-dessous sont historiques et concernent le système mal raccordé. Voir comparaisons/v1_v2/diagnostic_fsi.md.
+
+open: 11 fréquences indépendantes ; max 0.061645 dB, 0.351391 degrés, 0.813072 % complexe
+closed: 20 fréquences indépendantes ; max 0.026930 dB, 0.416862 degrés, 0.792094 % complexe
+ANSYS ouvert : 98 fréquences exactes ; écart maximal résiduel = 17.4463136737005 dB.
+Contrôles aux fréquences indiquées ; convergence spatiale non certifiée.

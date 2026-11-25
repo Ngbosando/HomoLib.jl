@@ -1,0 +1,13 @@
+method=GBMS Craig-Bampton + L-CC/MAC (PeriodicStructures)
+nodes=52809
+reduced_dofs=490
+internal_modes=320
+boundary_modes_per_face=85
+fixed_interface_max_Hz=7514.8858605804035
+boundary_cutoff_Hz=3000.0
+loss_factor=0.1
+reduction_convergence=not_established
+mesh_convergence=not_yet_checked
+reference_max_abs_error_dB=unavailable
+plate_boundary=Ux=Uz=0 on both external plate faces; Uy free
+updated=2026-11-05T09:22:29.120

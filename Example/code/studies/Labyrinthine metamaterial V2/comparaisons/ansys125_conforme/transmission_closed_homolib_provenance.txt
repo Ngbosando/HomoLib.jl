@@ -1,0 +1,30 @@
+case=ansys125_conforme
+mode=closed
+solid_nodes=52809
+pressure_nodes=78243
+unique_nodes=96295
+homolib_result=C:\Users\installadm\Desktop\Julia\Dev\HomoLib\Example\code\studies\Labyrinthine metamaterial V2\air\ansys125_conforme\air_closed_q2\transfer.csv
+ansys_available=false
+ANSYS node count is not encoded in its FRF text exports. Boundary values/scoping must match.
+solid_nodes=52809
+pressure_nodes=78243
+pressure_modes=320
+pressure_modal_cutoff_Hz=8049.189414275748
+solid_reduction=GBMS CB + L-CC
+solid_internal_modes=320
+boundary_modes_per_face=85
+air_density_kg_m3=1.2043
+sound_speed_m_s=343.0
+loss_factor=0.1
+reduced_scaled_residual=1.6896026200972672e-11
+QZ_vs_LU_max_error_dB=5.475451355072306e-11
+pressure_160_to_320_max_error_dB=1.9486885834790826
+conformal=true
+unique_nodes=96295
+outer_boundary=rigid
+response_solver=qz
+physical_coupling=shared_q2_msh_dofs_v2
+full_system_convergence=not_established
+mesh_convergence=not_checked
+updated=2026-11-05T21:15:31.952
+

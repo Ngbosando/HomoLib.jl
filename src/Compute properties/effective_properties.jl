@@ -142,7 +142,7 @@ function compute_element_contribution!(
 
     fill!(prop_matrices.K_eff, 0.0)
     prop_matrices.volume[] = 0.0
-    κ = mat.κ
+    κ = getfield(mat, :κ)
     G_e = B_e.vector_gradient_operator
 
     @inbounds for qp in 1:NGP
@@ -164,7 +164,7 @@ function compute_element_contribution!(
 
     fill!(prop_matrices.C_eff, 0.0)
     prop_matrices.volume[] = 0.0
-    C = mat.C
+    C = getfield(mat, :C)
     B_voigt_e = B_e.voigt_gradient_operator
 
     @inbounds for qp in 1:NGP
@@ -174,16 +174,16 @@ function compute_element_contribution!(
         # Calculate microscopic strain: ε = B * uₑ
         mul!(prop_matrices.ε_qp, B_qp, prop_matrices.elem_sol)
 
-        if mat.symmetry == :out_of_plane
+        if getfield(mat, :symmetry) === :out_of_plane
             # adds the unit strain component in the out-of-plane direction (ε₃₃ = 1).
             prop_matrices.ε_qp[end] += 1.0
         end
 
         # Calculate microscopic stress: σ = C * ε
-        if haskey(mat.properties, :cracks)
-         
-            E = mat.properties[:E]
-            ν = mat.properties[:ν]
+        if haskey(getfield(mat, :props), :cracks)
+
+            E = getfield(mat, :props)[:E]::Float64
+            ν = getfield(mat, :props)[:ν]::Float64
             λ = (E * ν) / ((1 + ν) * (1 - 2ν))
             μ = E / (2(1 + ν))
             
@@ -218,11 +218,12 @@ function compute_element_contribution!(
     fill!(prop_matrices.ε_eff, 0.0)
     prop_matrices.volume[] = 0.0
 
-    C, ϵ_tensor, e_tensor = mat.C, mat.ε, mat.e
+    C, ϵ_tensor, e_tensor = getfield(mat, :C), getfield(mat, :ε), getfield(mat, :e)
     e_tensor_T = transpose(e_tensor)
     Bv_e = B_e.voigt_gradient_operator
     Gs_e = B_e.vector_gradient_operator
- 
+    _sym = getfield(mat, :symmetry)
+
     @inbounds for qp in 1:NGP
 
         dV = abs(jacs[qp, e][1]) * shp.weights[qp]
@@ -233,7 +234,7 @@ function compute_element_contribution!(
 
         # Microscopic strain: ε = Bᵤ * Uᵤ
         mul!(prop_matrices.ε_qp_u, Bv, prop_matrices.Uu_sol)
-        if mat.symmetry == :out_of_plane
+        if _sym === :out_of_plane
             # Add unit matrix M where M[4,4] = 1.0 
             prop_matrices.ε_qp_u[4, 4] += 1.0
         end
@@ -256,8 +257,8 @@ function compute_element_contribution!(
 
         # Electric field from electrical loading: E_ψ = Bᵩ * Vᵩ
         mul!(prop_matrices.E_qp_v, Gs, prop_matrices.Vϕ_sol)
-        if mat.symmetry == :out_of_plane
-            # Add unit matrix D_k where D_k[3,3] = 1.0 
+        if _sym === :out_of_plane
+            # Add unit matrix D_k where D_k[3,3] = 1.0
             prop_matrices.E_qp_v[3, 3] += 1.0
         end
 
@@ -293,17 +294,17 @@ function compute_element_contribution!(
     fill!(prop_matrices.Β_eff, 0.0)
     prop_matrices.volume[] = 0.0
 
-    C = mat.C
+    C = getfield(mat, :C)
     B_voigt_e = B_e.voigt_gradient_operator
 
     @inbounds for qp in 1:NGP
         dV = abs(jacs[qp, e][1]) * shp.weights[qp]
         B_qp = @view B_voigt_e[:, :, qp]
 
-        # Mechanical Loading Cases 
+        # Mechanical Loading Cases
         # Strain: ε = B * Uᵤ
         mul!(prop_matrices.ε_qp_u, B_qp, prop_matrices.Uu_sol)
-        if mat.symmetry == :out_of_plane
+        if getfield(mat, :symmetry) === :out_of_plane
             # Add unit out-of-plane strain to all mechanical load cases
             prop_matrices.ε_qp_u[end] .+= 1.0
         end
@@ -401,9 +402,9 @@ function compute_effective_property_thermal(
     geom::GeometricData) where {M}
 
     Ne = size(connectivity, 1)
-    nthreads = Threads.nthreads()
+    nthreads = Threads.maxthreadid()
     n_load_cases = length(solver_results.U)
-    
+
     result_template = init_thermal_storage(materials[1], n_load_cases)
     result_acc = [deepcopy(result_template) for _ in 1:nthreads]
     vol_acc = zeros(nthreads)
@@ -456,9 +457,9 @@ function compute_effective_property_elastic(
     geom::GeometricData) where {M}
 
     Ne = size(connectivity, 1)
-    nthreads = Threads.nthreads()
+    nthreads = Threads.maxthreadid()
     n_load_cases = length(solver_results.U)
-    
+
     result_template = init_elastic_storage(materials[1], n_load_cases)
     result_acc = [deepcopy(result_template) for _ in 1:nthreads]
     vol_acc = zeros(nthreads)
@@ -510,7 +511,7 @@ function compute_effective_property_piezo(
     geom::GeometricData) where {M1,M2,M3}
   
     Ne = size(connectivity, 1)
-    nthreads = Threads.nthreads()
+    nthreads = Threads.maxthreadid()
     n_mech_lc = size(materials[1].C,1)
     n_elec_lc = size(materials[1].ε,1) 
     
@@ -566,7 +567,7 @@ function compute_effective_property_poroelastic(
     geom::GeometricData) where {M}
 
     Ne = size(connectivity, 1)
-    nthreads = Threads.nthreads()
+    nthreads = Threads.maxthreadid()
     n_mech_load_cases = length(solver_results.U) - 1
     
     result_template = init_poroelastic_storage(materials[1], n_mech_load_cases)
@@ -658,8 +659,70 @@ function compute_effective_property(
     solver_results::NamedTuple,
     dim::Int,
     geom::GeometricData) where {M<:AbstractMaterial}
-    
+
     Ne = size(connectivity, 1)
     connect_elem_phase = ones(Int, Ne)
     return compute_effective_property([material], connectivity, connect_elem_phase, solver_results, dim, geom)
+end
+
+# ─────────────────────────────────────────────────────────────
+# Stokes effective permeability
+# ─────────────────────────────────────────────────────────────
+
+"""
+    compute_effective_property_stokes(mat, conn, solver_results, sgeom, sm, L)
+
+Compute the effective permeability tensor K (dim × dim) for Stokes flow.
+
+K_ij = (1/|Ω_tot|) ∫_Ωf v_i^(j) dΩ
+
+where v^(j) is the velocity from load case j (body force = e_j),
+|Ω_tot| = L^dim is the total cell volume (including solid).
+
+`solver_results` must be a NamedTuple `(V = (U1, U2, ...),)` where each Uk
+is the full DOF vector (velocity + pressure) of the k-th load case.
+"""
+function compute_effective_property_stokes(
+    mat::StokesMaterial,
+    connectivity::Matrix{Int},
+    solver_results::NamedTuple,
+    geom::GeometricData,
+    sm::StokesMap,
+    L::Float64)
+
+    dim = mat.dim
+    n_lc = length(solver_results.V)
+    Ne, NN_v = size(connectivity)
+
+    jacs      = geom.jacobian_transformation_data
+    shp_data  = geom.shape_function_data
+    NGP       = length(shp_data.weights)
+
+    K_eff = zeros(dim, n_lc)
+    total_volume = L^dim
+
+    @inbounds for e in 1:Ne
+        elem_conn = @view connectivity[e, :]
+        for qp in 1:NGP
+            detJ, _, _ = jacs[qp, e]
+            w   = shp_data.weights[qp]
+            dΩ  = detJ * w
+            N_qp = shp_data.N[qp]
+
+            for lc in 1:n_lc
+                U_lc = solver_results.V[lc]
+                for d in 1:dim
+                    v_d = 0.0
+                    for a in 1:NN_v
+                        nd = elem_conn[a]
+                        v_d += N_qp[a] * U_lc[gidx(sm, nd, d)]
+                    end
+                    K_eff[d, lc] += v_d * dΩ
+                end
+            end
+        end
+    end
+
+    K_eff ./= total_volume
+    return (K = K_eff,), total_volume
 end

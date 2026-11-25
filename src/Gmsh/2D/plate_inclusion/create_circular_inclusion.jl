@@ -18,9 +18,7 @@
     # Notes
     - Creates circle using four circular arcs
     - For voids, no surface is created
-"""
-
-function create_circular_inclusion(x, y, radius, voids)
+""" function create_circular_inclusion(x, y, radius, voids)
 
     # Creation of points and arcs
 

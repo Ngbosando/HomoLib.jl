@@ -29,9 +29,7 @@
     - Physical groups are created for all six faces
     - Supports both hexahedral and tetrahedral elements
     - Nodes are reordered to match tensor product ordering
-"""
-
-function cube(filename, ndiv,b,h,l,element_order,element_type; show_gui=false)
+""" function cube(filename, ndiv,b,h,l,element_order,element_type; show_gui=false)
     gmsh.initialize()
     gmsh.model.add("cube")
     gmsh.option.setNumber("General.Terminal", 0)

@@ -19,9 +19,7 @@ include("cube.jl")
     - Creates a reference tetrahedron with vertices at (0,0,0), (1,0,0), (0,1,0), (0,0,1)
     - Includes additional mesh information and properties
     - Can compute basis functions and Jacobians at integration points
-"""
-
-function build_reference_tetrahedron(order::Int,element_type); show_gui=false
+""" function build_reference_tetrahedron(order::Int,element_type); show_gui=false
     gmsh.initialize()
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.model.add("ReferenceTetrahedron")

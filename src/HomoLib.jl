@@ -16,10 +16,10 @@
     # Element Types
     The package supports a wide range of finite elements:
     - Triangular elements (Tri3, Tri6, Tri10, Tri15, Tri21)
-    - Hexahedral elements (Hex8, Hex27, Hex64, Hex125, Hex216)
-    - Prismatic elements (Pri6, Pri18, Pri36, Pri56, Pri78)
+    - Hexahedral elements (Hex8, Hex20, Hex27, Hex64, Hex125, Hex216)
+    - Prismatic elements (Pri6, Pri15, Pri18, Pri36, Pri56, Pri78)
     - Pyramid elements (Pyr5, Pyr14, Pyr29, Pyr50, Pyr77)
-    - Quadrilateral elements (Quad4, Quad9, Quad16, Quad25, Quad36)
+    - Quadrilateral elements (Quad4, Quad8, Quad9, Quad16, Quad25, Quad36)
     - Tetrahedral elements (Tet4, Tet10, Tet20, Tet35, Tet56)
     - Linear elements (Lin1-Lin6)
 
@@ -91,6 +91,7 @@ struct Tri21 <: TriangularElement end
 
 # Quadrilaterals
 struct Quad4  <: QuadrilateralElement end
+struct Quad8  <: QuadrilateralElement end
 struct Quad9  <: QuadrilateralElement end
 struct Quad16 <: QuadrilateralElement end
 struct Quad25 <: QuadrilateralElement end
@@ -105,6 +106,7 @@ struct Tet56 <: TetrahedralElement end
 
 # Hexahedra
 struct Hex8    <: HexahedralElement end
+struct Hex20   <: HexahedralElement end
 struct Hex27   <: HexahedralElement end
 struct Hex64   <: HexahedralElement end
 struct Hex125  <: HexahedralElement end
@@ -112,6 +114,7 @@ struct Hex216  <: HexahedralElement end
 
 # Prisms
 struct Pri6  <: PrismaticElement end
+struct Pri15 <: PrismaticElement end
 struct Pri18 <: PrismaticElement end
 struct Pri36 <: PrismaticElement end
 struct Pri56 <: PrismaticElement end
@@ -137,7 +140,10 @@ include("Shapes functions/shapes_interpolation.jl")
 include("Quadrature/quadrature.jl")
 
 include("Assembler/assemble.jl")
+include("Assembler/degenerated_elements.jl")
+include("Assembler/acoustics.jl")
 include("Solve/solver.jl")
+# stokes.jl removed — Stokes assembly integrated into assemble.jl, BC helpers into solver.jl
 include("Compute properties/effective_properties.jl")
 
 include("Gmsh/2D/plate_inclusion/generate_transfinite_plate_with_inclusions.jl")

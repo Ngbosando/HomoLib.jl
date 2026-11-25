@@ -1,0 +1,1 @@
+Importer labyrinth_prism15.cdb via External Model, unités SI. SOLID186 dégénéré : 20 emplacements, 15 nœuds distincts ; aucun nœud à 18 nœuds n'a été supprimé. Groupes SYM_X, SYM_Z, INPUT_FACE, OUTPUT_FACE. Aucun calcul ANSYS effectué.

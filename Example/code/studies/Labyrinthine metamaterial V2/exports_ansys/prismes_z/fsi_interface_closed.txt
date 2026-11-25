@@ -1,0 +1,11 @@
+solid_interface_faces=21854
+fluid_interface_faces=41918
+solid_interface_area_m2=0.19638710383041721
+fluid_interface_area_m2=0.1960915041906676
+relative_area_mismatch=0.0015074576584521715
+max_matched_centroid_distance_m=0.0003183034900599316
+matching_tolerance_m=0.0005
+solid_nodes=122303
+fluid_nodes=158860
+solid_elements=31908
+fluid_elements=80783

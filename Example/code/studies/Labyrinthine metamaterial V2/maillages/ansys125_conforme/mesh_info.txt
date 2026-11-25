@@ -1,0 +1,7 @@
+nodes=52809
+elements=12552
+element_type=Pri15
+h_xy_m=0.0031
+core_layers=4
+plate_extension_layers=2
+conformal=true

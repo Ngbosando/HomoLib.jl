@@ -20,9 +20,7 @@
     # Notes
     - Creates ellipse using four elliptical arcs
     - Applies rotation after creation
-"""
-
-function create_elliptical_inclusion(
+""" function create_elliptical_inclusion(
     x, y, a, b, θ, voids, to_rotate)
 
     # Creation of points and arcs

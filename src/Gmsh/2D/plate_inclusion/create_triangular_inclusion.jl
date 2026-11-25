@@ -18,9 +18,7 @@
 
     # Notes
     - Creates equilateral triangle centered at (x,y) and applies rotation
-"""
-
-function create_triangular_inclusion(x, y, side_length, θ, voids, to_rotate )
+""" function create_triangular_inclusion(x, y, side_length, θ, voids, to_rotate )
     height = sqrt(3) / 2 * side_length 
    
     # Creation of points and lines

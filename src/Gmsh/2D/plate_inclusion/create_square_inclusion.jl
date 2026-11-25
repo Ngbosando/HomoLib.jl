@@ -19,9 +19,7 @@
 
     # Notes
     - Creates square centered at (x,y) and applies rotation
-"""
-
-function create_square_inclusion(x, y, size1, size2, θ,voids, to_rotate)
+""" function create_square_inclusion(x, y, size1, size2, θ,voids, to_rotate)
    
  
     a = size1 / 2

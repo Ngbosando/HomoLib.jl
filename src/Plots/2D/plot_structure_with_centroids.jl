@@ -34,9 +34,7 @@
     See Also
     plot_champ_scalaire: For field visualization on meshes
     visualize_periodic_pairs: For periodic boundary visualization
-"""
-
-function plot_structure_with_centroids(
+""" function plot_structure_with_centroids(
     nodes::Matrix{Float64},
     elements::Matrix{Int},
     elemPhase::Vector{Int})

@@ -215,9 +215,9 @@ function recover_element_fields!(
     fill!(recovery_matrices.grad_sum, 0.0)
     recovery_matrices.volume_sum[] = 0.0
     
-    κ = mat.κ
+    κ = getfield(mat, :κ)
     G_e = B_e.vector_gradient_operator
-    
+
     @inbounds for qp in 1:NGP
         dV = abs(jacs[qp, e][1]) * shp.weights[qp]
         G_qp = @view G_e[:, :, qp]
@@ -241,30 +241,31 @@ function recover_element_fields!(
     B_e::BElem,
     shp::FESD{NN,NGP,D},
     jacs::BJacs,
-    e::Int) where {NN,NGP,D}
-    
+    e::Int;
+    macro_strain::Union{Nothing,AbstractVector}=nothing) where {NN,NGP,D}
+
     fill!(recovery_matrices.stress_sum, 0.0)
     fill!(recovery_matrices.strain_sum, 0.0)
     recovery_matrices.volume_sum[] = 0.0
-    
-    C = mat.C
+
+    C = getfield(mat, :C)
     B_voigt_e = B_e.voigt_gradient_operator
-    
+
     @inbounds for qp in 1:NGP
         dV = abs(jacs[qp, e][1]) * shp.weights[qp]
         B_qp = @view B_voigt_e[:, :, qp]
-        
-        # Compute strain: ε = B * u_e
+
+        # Compute strain: ε = B * u_e  (+ macro_strain if homogenization)
         mul!(recovery_matrices.ε_qp, B_qp, recovery_matrices.elem_sol)
 
-        if mat.symmetry == :out_of_plane
-            recovery_matrices.ε_qp[end] += 1.0
+        if macro_strain !== nothing
+            recovery_matrices.ε_qp .+= macro_strain
         end
-         
-        # Check for cracked material 
-        if haskey(mat.properties, :cracks)
-            E = mat.properties[:E]
-            ν = mat.properties[:ν]
+
+        # Check for cracked material
+        if haskey(getfield(mat, :props), :cracks)
+            E = getfield(mat, :props)[:E]::Float64
+            ν = getfield(mat, :props)[:ν]::Float64
             λ = (E * ν) / ((1 + ν) * (1 - 2ν))
             μ = E / (2(1 + ν))
             
@@ -303,7 +304,7 @@ function recover_element_fields!(
     fill!(recovery_matrices.elec_field_sum, 0.0)
     recovery_matrices.volume_sum[] = 0.0
     
-    C, ε_tensor, e_tensor = mat.C, mat.ε, mat.e
+    C, ε_tensor, e_tensor = getfield(mat, :C), getfield(mat, :ε), getfield(mat, :e)
     B_voigt_e = B_e.voigt_gradient_operator
     G_e = B_e.vector_gradient_operator
     
@@ -315,8 +316,8 @@ function recover_element_fields!(
         # Compute strain: ε = B * u_e
         mul!(recovery_matrices.ε_qp, B_qp, recovery_matrices.elem_sol_u)
         
-        # Compute electric field: E = G * φ_e
-        mul!(recovery_matrices.E_qp, G_qp, recovery_matrices.elem_sol_ϕ, 1.0, 0.0)
+        # Compute electric field: E = -∇φ = -G * φ_e
+        mul!(recovery_matrices.E_qp, G_qp, recovery_matrices.elem_sol_ϕ, -1.0, 0.0)
         
         # Compute stress: σ = C*ε - e^T*E
         mul!(recovery_matrices.σ_qp, C, recovery_matrices.ε_qp)
@@ -348,24 +349,26 @@ function recover_element_fields!(
     recovery_matrices.pressure_sum[] = 0.0
     recovery_matrices.volume_sum[] = 0.0
     
-    C = mat.C
+    C = getfield(mat, :C)
     B_voigt_e = B_e.voigt_gradient_operator
-    
+    _dim = getfield(mat, :dim)::Int
+    _dpn = get_dofs_per_node(mat)::Int
+
     @inbounds for qp in 1:NGP
         dV = abs(jacs[qp, e][1]) * shp.weights[qp]
         B_qp = @view B_voigt_e[:, :, qp]
         N = shp.N[qp]
-        
+
         # Compute strain: ε = B * u_e
         mul!(recovery_matrices.ε_qp, B_qp, recovery_matrices.elem_sol)
-        
+
         # Compute stress: σ = C * ε
         mul!(recovery_matrices.σ_qp, C, recovery_matrices.ε_qp)
-        
-        # Compute pressure at quadrature point 
+
+        # Compute pressure at quadrature point
         pressure_qp = 0.0
         for a in 1:NN
-            node_idx = (a-1)*get_dofs_per_node(mat) + mat.dim + 1
+            node_idx = (a-1)*_dpn + _dim + 1
             if node_idx <= length(recovery_matrices.elem_sol)
                 pressure_qp += N[a] * recovery_matrices.elem_sol[node_idx] #dont work need to correct it 
             end
@@ -411,11 +414,12 @@ function recover_field_values(
     nodes::Matrix{Float64},
     Uresult::NamedTuple,
     connect_elem_phase::Vector{Int},
-    geom::GeometricData) where {M<:AbstractMaterial}
+    geom::GeometricData;
+    macro_strain::Union{Nothing,AbstractVector}=nothing) where {M<:AbstractMaterial}
     
     Ne, NN = size(connectivity)
     num_nodes = size(nodes, 1)
-    nthreads = Threads.nthreads()
+    nthreads = Threads.maxthreadid()
     
     # Phase handling
     unique_phases = sort(unique(connect_elem_phase))
@@ -481,8 +485,8 @@ function recover_field_values(
             
             if M <: PiezoelectricMaterial
                 # Handle piezoelectric DOFs
-                local_mech_dofs!(mech_dofs_buf_per_thread[tid], conn_e, dofs_per_node, mat.dim)
-                local_scal_dofs!(elec_dofs_buf_per_thread[tid], conn_e, dofs_per_node, mat.dim, 1)
+                local_mech_dofs!(mech_dofs_buf_per_thread[tid], conn_e, dofs_per_node, getfield(mat, :dim)::Int)
+                local_scal_dofs!(elec_dofs_buf_per_thread[tid], conn_e, dofs_per_node, getfield(mat, :dim)::Int, 1)
                 extract_element_solution!(recovery_matrices, Uresult, 
                                         mech_dofs_buf_per_thread[tid], elec_dofs_buf_per_thread[tid])
             else
@@ -498,10 +502,18 @@ function recover_field_values(
            
             
             # Recover fields for this element
-            recover_element_fields!(
-                recovery_matrices, mat, geom.differential_operator_matrices[elem],
-                geom.shape_function_data, geom.jacobian_transformation_data, elem
-            )
+            if mat isa ElasticMaterial
+                recover_element_fields!(
+                    recovery_matrices, mat, geom.differential_operator_matrices[elem],
+                    geom.shape_function_data, geom.jacobian_transformation_data, elem;
+                    macro_strain=macro_strain
+                )
+            else
+                recover_element_fields!(
+                    recovery_matrices, mat, geom.differential_operator_matrices[elem],
+                    geom.shape_function_data, geom.jacobian_transformation_data, elem
+                )
+            end
             
             # Accumulate results
             vol = recovery_matrices.volume_sum[]
@@ -550,17 +562,19 @@ function recover_field_values(
     return field_storage
 end
 
-# Single material 
+# Single material
 function recover_field_values(
     material::M,
     connectivity::Matrix{Int},
     nodes::Matrix{Float64},
     Uresult::NamedTuple,
-    geom::GeometricData) where {M<:AbstractMaterial}
-    
+    geom::GeometricData;
+    macro_strain::Union{Nothing,AbstractVector}=nothing) where {M<:AbstractMaterial}
+
     Ne = size(connectivity, 1)
     connect_elem_phase = ones(Int, Ne)
-    return recover_field_values([material], connectivity, nodes, Uresult, connect_elem_phase, geom)
+    return recover_field_values([material], connectivity, nodes, Uresult, connect_elem_phase, geom;
+                                macro_strain=macro_strain)
 end
 
 

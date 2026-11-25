@@ -19,6 +19,7 @@ makedocs(
     format = Documenter.HTML(),
     pages = [
         "Home" => "index.md",
+        "Acoustic pressure and FSI" => "acoustics.md",
         "Numerical Analysis" => "generated/sensitivity_analysis.md",
     ]
 )

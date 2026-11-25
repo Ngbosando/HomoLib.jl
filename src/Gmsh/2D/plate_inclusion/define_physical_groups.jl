@@ -21,9 +21,7 @@
     - Creates physical groups for boundaries and domains
     - Assigns meaningful names to groups
     - Returns tags for later node extraction
-"""
-
-function define_physical_groups(
+""" function define_physical_groups(
     plate_lines, plate_surface, inclusion_surfaces, inclusion_borders, num_inclusions)
     
     B_B = gmsh.model.addPhysicalGroup(1, [plate_lines[1]], 1, "Bottom1")

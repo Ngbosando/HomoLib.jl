@@ -1,0 +1,36 @@
+P36 + P36 + P60 | Cyclic-GBMS-LCC
+DOF: 12708
+Nodes: 127344
+Numerical null directions excluded (rigid motions and mechanisms): 17
+Modal time [s]: 6.046999931335449
+Excluded near-zero frequencies [Hz]: [0.0036652242449918236, 0.0036652242449918236, 0.0036652242449918236, 0.0036652242449918236, 0.0036652242449918236, 0.0036652242449918236, 0.0071184896237072755, 0.006356987258541912, 0.006356987258541912, 0.006356987258541912, 0.006356987258541912, 0.0049078845574858435, 0.0049078845574858435, 0.0049078845574858435, 0.0049078845574858435, 0.0049078845574858435, 0.0049078845574858435]
+Frequencies [Hz]: [115.17717215886562, 489.1961548104375, 544.6050591577442, 1370.8909075606282, 2665.9149336319006, 4436.669728698872]
+Residuals: [4.205571357057417e-9, 2.7265993207039907e-10, 2.1306223564695012e-10, 1.288126117316018e-10, 2.130012798629834e-11, 1.2356805079155442e-11]
+Actual-load effective participations [%]: [0.005593013774830591, 0.0012653945980739196, 0.0006210325034086462, 0.00043707875475298817, 0.00016059720756096278, 0.00014822099757612437]
+Phase animation frames per mode/response: 48
+Animation vectors: displacement; instantaneous stress: equivalent_stress_Pa.
+Animation time is seconds over one period; solved/static fields retain Float64 precision.
+Mass orthogonality error: 4.5485482130231505e-15
+Harmonic stress frequency [Hz]: 115.17717215886562
+Loss factor: 0.005
+Peak von Mises is maximized over harmonic phase, Gauss points and shell layers.
+For composite skins it is a visualization measure, not a laminate failure criterion.
+Free-free elastic modes have near-zero uniform translational participation.
+Mass percentages use the full directional mass, never the six-mode subtotal.
+Method: Cyclic-GBMS-LCC; no full physical FE solve.
+Selection: six largest actual-load effective participations in (0.0, 5000.0) Hz.
+Degenerate eigenspaces are oriented along the projected load.
+Stress frequency: resonance of the most load-participating elastic mode (unless explicitly overridden).
+Selected load participations [%]: [0.005593013774830591, 0.0012653945980739196, 0.0006210325034086462, 0.00043707875475298817, 0.00016059720756096278, 0.00014822099757612437]
+Examined loaded eigenspaces: 155
+Interface basis: standard LCC + static port traces
+Full-band snapshot selection and previous benchmark error are not assumed here.
+Null directions include mechanisms; the geometry has NOT been repaired.
+Face-connected components per sector: [1, 1, 2]
+Numerical zero thresholds per harmonic [Hz]: [0.17132399445618127, 0.17199674932110318]
+Modal residuals are reduced-system residuals, not full FE accuracy estimates.
+Directional mass denominators use physical sector masses; load participation uses the reduced mass inverse.
+Setup / modes / harmonic / export [s]: (98.15400004386902, 6.046999931335449, 6.3663575, 669.8989999294281)
+Harmonic equilibrium residual: 1.7952992539878458e-9
+Recovery projection errors: [(K = 1.4404195256777776e-13, M = 4.541786127022815e-16), (K = 1.4985156177574526e-14, M = 2.6716517881723037e-16), (K = 7.136649920011535e-15, M = 1.9890007934608588e-16)]
+P60 parameters: (kind = :P60, name = "P60", N = 60, L_total = 0.215, L_pied = 0.055, L_lame = 0.16, H_lame = 0.024, z_lame_top = 0.15, z_lame_bottom = 0.126, H_pied_lame = 0.032, z_pied_lame_bottom = 0.0, z_pied_lame_top = 0.032, H_trapeze_gauche = 0.046, H_trapeze_droite = 0.032, epaisseur_lame = 0.002, rayon_pied_interne = 0.075, epaisseur_pied = 0.007850393436441575, courbure_lame = 0.045)

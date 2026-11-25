@@ -1,0 +1,7 @@
+Solide commun : 52809 nœuds, 12552 prismes Pri15
+closed : 78243 nœuds fluides, 20844 Pri15, 0 Tet10 ; 96295 nœuds uniques combinés
+open : 107145 nœuds fluides, 24504 Pri15, 16505 Tet10 ; 123677 nœuds uniques combinés
+Les CSV de chaque cas contiennent aussi les accélérations complexes et la phase.
+coupled_correction=true ; air results: C:\Users\installadm\Desktop\Julia\Dev\HomoLib\Example\code\studies\Labyrinthine metamaterial V2\air\ansys125_conforme\air_closed_q2\corrige ; C:\Users\installadm\Desktop\Julia\Dev\HomoLib\Example\code\studies\Labyrinthine metamaterial V2\air\ansys125_conforme\air_open_q2\corrige
+La validation couplée concerne les deux cas avec air. Le sans-air conserve sa GBMS initiale sur ce maillage.
+Le contrôle QZ/LU valide la résolution réduite. La convergence vers le modèle physique complet est distincte ; voir les métadonnées de chaque cas.

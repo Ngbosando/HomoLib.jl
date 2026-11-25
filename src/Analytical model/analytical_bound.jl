@@ -38,7 +38,6 @@ Compute theoretical bounds for effective material properties of composite materi
     maxwell_bounds = theorical_bound(:thermal, :maxwell, 0.5, 5.0, 0.3)
 
 """
-
 function theorical_bound(field_type::Symbol, bound_type::Symbol, args...)
     !(field_type in [:elastic, :thermal]) && 
         error("Unsupported field type: $field_type. Use :elastic or :thermal.")

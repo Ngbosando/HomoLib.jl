@@ -5,6 +5,7 @@ include("Quad_shapes.jl")
 include("Tri_shapes.jl")
 include("Lin_shapes.jl")
 include("Tet_shapes.jl")
+include("Serendipity_shapes.jl")
 
 """
     HomoLib.ShapeFunctions
@@ -88,6 +89,7 @@ const ELEMENT_SYMBOL_MAP = Dict{Symbol, AbstractElementType}(
     :Tri21 => Tri21(),
     # Hexahedra
     :Hex8   => Hex8(),
+    :Hex20  => Hex20(),
     :Hex27  => Hex27(),
     :Hex64  => Hex64(),
     :Hex125 => Hex125(),
@@ -100,6 +102,7 @@ const ELEMENT_SYMBOL_MAP = Dict{Symbol, AbstractElementType}(
     :Tet56 => Tet56(),
     # Quadrilaterals
     :Quad4  => Quad4(),
+    :Quad8  => Quad8(),
     :Quad9  => Quad9(),
     :Quad16 => Quad16(),
     :Quad25 => Quad25(),
@@ -117,6 +120,7 @@ const ELEMENT_SYMBOL_MAP = Dict{Symbol, AbstractElementType}(
     :Lin6 => Lin6(),
     # Prisms
     :Pri6  => Pri6(),
+    :Pri15 => Pri15(),
     :Pri18 => Pri18(),
     :Pri36 => Pri36(), 
     :Pri56 => Pri56(), 

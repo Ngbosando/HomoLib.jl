@@ -1,0 +1,8 @@
+nodes=64501
+elements=15800
+element_type=Pri15
+h_xy_m=0.0026
+core_layers=4
+plate_extension_layers=2
+section_nodes=3041
+section_triangles=3704

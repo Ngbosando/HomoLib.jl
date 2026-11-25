@@ -11,11 +11,9 @@
     # Notes
     - Queries GMSH for physical group assignments
     - Returns sorted element-phase pairs
-"""
-
-function assign_physical_groups()
+""" function assign_physical_groups()
     PhysicalGroups = gmsh.model.getPhysicalGroups(2)
-    element_phys_pairs = Tuple{Int64, Int64}[]
+    element_phys_pairs::Vector{Tuple{Int64, Int64}} = Tuple{Int64, Int64}[]
     for (dim, phys_tag) in PhysicalGroups
         entity_tags = gmsh.model.getEntitiesForPhysicalGroup(dim, phys_tag)
         for entity_tag in entity_tags
@@ -31,7 +29,7 @@ function assign_physical_groups()
     # Sort the element-physical tag pairs by element ID
     sort!(element_phys_pairs, by = x -> x[1])
     # Extract physical tags in the sorted order
-    ConnectElemPhase = [pair[2] for pair in element_phys_pairs]
+    ConnectElemPhase = Int64[pair[2] for pair in element_phys_pairs]
     return ConnectElemPhase, PhysicalGroups
 end
 

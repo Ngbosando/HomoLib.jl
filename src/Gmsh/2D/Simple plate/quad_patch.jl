@@ -20,9 +20,7 @@
     - Creates a structured but irregular mesh by perturbing interior nodes
     - Uses transfinite interpolation for mesh generation
     - Boundary nodes remain on their original positions
-"""
-
-function generate_irregular_quad_patch_mesh(E_o, element_type; nx=4, ny=4, perturb=0.1, filename="quad_patch.msh")
+""" function generate_irregular_quad_patch_mesh(E_o, element_type; nx=4, ny=4, perturb=0.1, filename="quad_patch.msh")
     gmsh.initialize()
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.model.add("irregular_quad_patch")

@@ -70,8 +70,26 @@ function shapeFunctions_PyramidN(ξ::Real, η::Real, ζ::Real, p::Int)
     return N, dN_dξ, dN_dη, dN_dζ
 end
 
-function shape_functions(::Pyr5, ξ::T, η::T, ζ::T) where T<:Real
-    return shapeFunctions_PyramidN(ξ, η, ζ, 1)
+# Rational linear pyramid on |x|,|y| <= 1-z, 0 <= z <= 1.
+# At the apex only the value is unique; gradients use the centre-line limit.
+function shape_functions(::Pyr5, x::T, y::T, z::T) where {T<:Real}
+    a=one(T)-z
+    N=MVector{5,T}(undef); Nx=MVector{5,T}(undef)
+    Ny=MVector{5,T}(undef); Nz=MVector{5,T}(undef)
+    if iszero(a)
+        iszero(x) && iszero(y) || throw(DomainError((x,y,z),"Invalid pyramid apex"))
+        for (i,(sx,sy)) in enumerate(((-1,-1),(1,-1),(1,1),(-1,1)))
+            N[i]=zero(T);Nx[i]=T(sx)/4;Ny[i]=T(sy)/4;Nz[i]=-one(T)/4
+        end
+    else
+        for (i,(sx,sy)) in enumerate(((-1,-1),(1,-1),(1,1),(-1,1)))
+            N[i]=(a+sx*x)*(a+sy*y)/(4a)
+            Nx[i]=sx*(a+sy*y)/(4a);Ny[i]=sy*(a+sx*x)/(4a)
+            Nz[i]=(-one(T)+sx*sy*x*y/(a*a))/4
+        end
+    end
+    N[5]=z;Nx[5]=zero(T);Ny[5]=zero(T);Nz[5]=one(T)
+    return SVector(N),SVector(Nx),SVector(Ny),SVector(Nz)
 end
 
 function shape_functions(::Pyr14, ξ::T, η::T, ζ::T) where T<:Real

@@ -1,0 +1,11 @@
+method=GBMS + flexibilité résiduelle intérieure
+nodes=122303
+fixed_interface_modes=640
+residual_vectors=10
+reduced_dofs=820
+reference_max_abs_error_dB=0.003182463982859929
+tolerance_dB=0.05
+stability_tolerance_dB=0.025
+validated_reference_points=28
+reduction_convergence=passed_reference_and_stability_checks
+mesh_convergence=not_established

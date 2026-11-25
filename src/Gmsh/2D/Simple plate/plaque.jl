@@ -23,9 +23,7 @@
     - Creates a structured mesh with transfinite interpolation
     - Physical groups are created for boundaries (Bottom, Right, Top, Left)
     - Outputs mesh to "filename.msh"
-"""
-
-function plaque(b, h, lc,lt1,lt2, filename, E_o, element_type::Symbol; show_gui=false)
+""" function plaque(b, h, lc,lt1,lt2, filename, E_o, element_type::Symbol; show_gui=false)
 
     gmsh.initialize()
     gmsh.option.setNumber("General.Terminal", 0)

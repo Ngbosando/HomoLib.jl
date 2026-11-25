@@ -12,15 +12,19 @@ const BJacs    = AbstractMatrix{<:Tuple}
 
 # DOF utilities 
 
-dofs_u_per_node(mat::ElasticMaterial)         = mat.dim
-dofs_u_per_node(mat::ThermalMaterial)         = 0
-dofs_u_per_node(mat::PiezoelectricMaterial) = mat.dim
-dofs_u_per_node(mat::PoroelasticMaterial)   = mat.dim
+dofs_u_per_node(mat::ElasticMaterial)       = mat.dim
+dofs_u_per_node(::ThermalMaterial)           = 0
+dofs_u_per_node(mat::PiezoelectricMaterial)  = mat.dim
+dofs_u_per_node(mat::PoroelasticMaterial)    = mat.dim
+dofs_u_per_node(mat::StokesMaterial)         = mat.dim   # P2 velocity
+dofs_u_per_node(::BeamMaterial3D)            = 6
 
-dofs_s_per_node(mat::ElasticMaterial)         = 0
-dofs_s_per_node(mat::ThermalMaterial)         = 1
-dofs_s_per_node(mat::PiezoelectricMaterial) = 1
-dofs_s_per_node(mat::PoroelasticMaterial)   = 0
+dofs_s_per_node(::ElasticMaterial)           = 0
+dofs_s_per_node(::ThermalMaterial)           = 1
+dofs_s_per_node(::PiezoelectricMaterial)     = 1
+dofs_s_per_node(::PoroelasticMaterial)       = 0
+dofs_s_per_node(::StokesMaterial)            = 1          # P1 pressure
+dofs_s_per_node(::BeamMaterial3D)            = 0
 
 get_dofs_per_node(mat::AbstractMaterial) = dofs_u_per_node(mat) + dofs_s_per_node(mat)
 
@@ -94,15 +98,22 @@ end
 rows_voigt(D::Int, symmetry::Symbol) = (D==1 ? 1 : (D==2 ? 3 : 6)) + (symmetry === :out_of_plane)
 vec_rows(D::Int, symmetry::Symbol)   = D + (symmetry === :out_of_plane ? 1 : 0)
 
-nnz_K_per_elem(mat::ElasticMaterial, NN::Int)       = (mat.dim*NN)^2
-nnz_K_per_elem(mat::ThermalMaterial, NN::Int)       = NN^2
-nnz_K_per_elem(mat::PiezoelectricMaterial, NN::Int) = (mat.dim*NN + NN)^2
-nnz_K_per_elem(mat::PoroelasticMaterial, NN::Int)       = (mat.dim*NN)^2
+nnz_K_per_elem(mat::ElasticMaterial, NN::Int)       = (mat.dim * NN)^2
+nnz_K_per_elem(::ThermalMaterial, NN::Int)           = NN^2
+nnz_K_per_elem(mat::PiezoelectricMaterial, NN::Int)  = (mat.dim * NN + NN)^2
+nnz_K_per_elem(mat::PoroelasticMaterial, NN::Int)    = (mat.dim * NN)^2
+nnz_K_per_elem(::BeamMaterial3D, NN::Int)            = (6 * NN)^2
+function nnz_K_per_elem(mat::StokesMaterial, NN::Int)
+    n_p = pressure_element_nnodes_from_dim(NN, mat.dim)
+    n_v = mat.dim * NN
+    return n_v^2 + 2 * n_v * n_p  # Kvv + Kvp + Kpv (no Kpp for Stokes)
+end
 
-nnz_M_per_elem(mat::ElasticMaterial, NN::Int, flag::Bool)       = flag ? (mat.dim*NN)^2 : 0
-nnz_M_per_elem(mat::ThermalMaterial, NN::Int, flag::Bool)       = flag ? NN^2 : 0
-nnz_M_per_elem(mat::PiezoelectricMaterial, NN::Int, flag::Bool) = flag ? (mat.dim*NN)^2 : 0
-nnz_M_per_elem(mat::PoroelasticMaterial, NN::Int, flag::Bool)       = flag ? (mat.dim*NN)^2 : 0
+nnz_M_per_elem(mat::ElasticMaterial, NN::Int, flag::Bool)       = flag ? (mat.dim * NN)^2 : 0
+nnz_M_per_elem(::ThermalMaterial, NN::Int, flag::Bool)           = flag ? NN^2 : 0
+nnz_M_per_elem(mat::PiezoelectricMaterial, NN::Int, flag::Bool)  = flag ? (mat.dim * NN)^2 : 0
+nnz_M_per_elem(mat::PoroelasticMaterial, NN::Int, flag::Bool)    = flag ? (mat.dim * NN)^2 : 0
+nnz_M_per_elem(::BeamMaterial3D, NN::Int, flag::Bool)            = flag ? (6 * NN)^2 : 0
 
 #  K/M structures 
 
@@ -163,46 +174,194 @@ function allocate_element_matrices(mat::PoroelasticMaterial, NN::Int, T::DataTyp
     PoroelasticElementMatrices(zeros(T, D*NN, D*NN), nothing, zeros(T, nstr, D*NN))
 end
 
+mutable struct BeamElementMatrices{T<:AbstractFloat}
+    Kbb::Matrix{T}
+    Mbb::Union{Nothing,Matrix{T}}
+    CB::Matrix{T}
+    MH::Matrix{T}
+end
+
+function allocate_element_matrices(
+        ::BeamMaterial3D,
+        NN::Int,
+        ::Type{T}=Float64) where {T<:AbstractFloat}
+
+    ndof = 6 * NN
+
+    BeamElementMatrices(
+        zeros(T, ndof, ndof),
+        nothing,
+        zeros(T, 6, ndof),
+        zeros(T, 6, ndof),
+    )
+end
+
+mutable struct StokesElementMatrices{T<:AbstractFloat}
+    Kvv::Matrix{T}    # velocity-velocity stiffness (D*NN × D*NN)
+    Kvp::Matrix{T}    # velocity-pressure coupling (D*NN × n_p)
+    CB::Matrix{T}     # scratch buffer (nstr × D*NN)
+end
+
+function allocate_element_matrices(mat::StokesMaterial, NN::Int, T::DataType=Float64; n_p_nodes::Int=0)::StokesElementMatrices{T}
+    D = mat.dim
+    nstr = rows_voigt(D, mat.symmetry)
+    n_p = n_p_nodes > 0 ? n_p_nodes : pressure_element_nnodes_from_dim(NN, D)
+    StokesElementMatrices(zeros(T, D*NN, D*NN), zeros(T, D*NN, n_p), zeros(T, nstr, D*NN))
+end
+
+# Helper to get n_p without needing shp_data
+pressure_element_nnodes_from_dim(NN::Int, D::Int) = length(pressure_nodes_indices(NN, D))
+
 allocate_mass_matrix!(ElementMatrices::ElasticElementMatrices, D::Int, NN::Int) = ElementMatrices.Muu === nothing && (ElementMatrices.Muu = zeros(eltype(ElementMatrices.Kuu), D*NN, D*NN))
 allocate_mass_matrix!(ElementMatrices::ThermalElementMatrices, NN::Int)         = ElementMatrices.Css === nothing && (ElementMatrices.Css = zeros(eltype(ElementMatrices.Kss), NN, NN))
 allocate_mass_matrix!(ElementMatrices::PiezoElementMatrices, D::Int, NN::Int)   = ElementMatrices.Muu === nothing && (ElementMatrices.Muu = zeros(eltype(ElementMatrices.Kuu), D*NN, D*NN))
+allocate_mass_matrix!(ElementMatrices::BeamElementMatrices, NN::Int)            = ElementMatrices.Mbb === nothing && (ElementMatrices.Mbb = zeros(eltype(ElementMatrices.Kbb), 6*NN, 6*NN))
 
 # Element stiffness Computation
 
+"""
+    compute_element_matrices_beam!(
+        element_matrices,
+        material,
+        B_e,
+        shape_data,
+        jacobians,
+        element;
+        compute_mass=:none,
+    )
+
+Compute the linear spatial-beam element matrices
+
+```text
+Kₑ = ∫ Bᵀ C B ds
+Mₑ = ∫ Hᵀ M H ds
+```
+
+where `C` and `M` are the generalized section stiffness and inertia matrices
+stored in `BeamMaterial3D`.
+
+Supported mass modes are `:none`, `:consistent` and `:lumped`. The lumped
+matrix is obtained by row-summing the consistent generalized mass matrix.
+"""
+function compute_element_matrices_beam!(
+        ElementMatrices::BeamElementMatrices,
+        mat::BeamMaterial3D,
+        B_e::BElem,
+        shp::FESD{NN,NGP,ED},
+        jacs::BJacs,
+        e::Int;
+        compute_mass::Symbol=:none) where {NN,NGP,ED}
+
+    fill!(ElementMatrices.Kbb, 0.0)
+
+    Cbeam = getfield(mat, :C)
+    Mbeam = getfield(mat, :M)
+
+    B_all = B_e.beam_strain_operator
+    H_all = B_e.beam_interpolation_operator
+
+    B_all === nothing &&
+        error("The beam strain operator is missing from GeometricData.")
+
+    H_all === nothing &&
+        error("The beam interpolation operator is missing from GeometricData.")
+
+    if compute_mass !== :none
+        allocate_mass_matrix!(ElementMatrices, NN)
+        fill!(ElementMatrices.Mbb, 0.0)
+    end
+
+    @inbounds for qp in 1:NGP
+        dΩ = abs(jacs[qp, e][1]) * shp.weights[qp]
+
+        B_qp = @view B_all[:, :, qp]
+
+        mul!(ElementMatrices.CB, Cbeam, B_qp)
+        mul!(
+            ElementMatrices.Kbb,
+            transpose(B_qp),
+            ElementMatrices.CB,
+            dΩ,
+            1.0,
+        )
+
+        if compute_mass !== :none
+            H_qp = @view H_all[:, :, qp]
+
+            mul!(ElementMatrices.MH, Mbeam, H_qp)
+            mul!(
+                ElementMatrices.Mbb,
+                transpose(H_qp),
+                ElementMatrices.MH,
+                dΩ,
+                1.0,
+            )
+        end
+    end
+
+    if compute_mass === :lumped
+        Mbb = ElementMatrices.Mbb
+        row_sums = vec(sum(Mbb, dims=2))
+
+        fill!(Mbb, 0.0)
+
+        @inbounds for i in eachindex(row_sums)
+            Mbb[i, i] = row_sums[i]
+        end
+    elseif compute_mass !== :none && compute_mass !== :consistent
+        error(
+            "Unsupported beam mass mode `$compute_mass`. " *
+            "Use :none, :consistent or :lumped.",
+        )
+    end
+
+    nothing
+end
+
 function compute_element_matrices_elastic!(
     ElementMatrices::Union{ElasticElementMatrices, PoroelasticElementMatrices}, mat::Union{ElasticMaterial, PoroelasticMaterial}, B_e::BElem,
-    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int; compute_mass::Bool=false) where {NN,NGP,D}
-    
+    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int; compute_mass::Symbol=:none) where {NN,NGP,D}
+
     fill!(ElementMatrices.Kuu, 0.0)
-    C = mat.C
-    
-    if compute_mass
+    C = getfield(mat, :C)
+
+    if compute_mass !== :none
         allocate_mass_matrix!(ElementMatrices, D, NN)
         fill!(ElementMatrices.Muu, 0.0)
     end
-    
+
     B_voigt_e = B_e.voigt_gradient_operator
-    
+
     @inbounds for qp in 1:NGP
-        B_qp = @view B_voigt_e[:, :, qp]       
-        detJ= abs(jacs[qp, e][1]) 
+        B_qp = @view B_voigt_e[:, :, qp]
+        detJ= abs(jacs[qp, e][1])
         scaling = detJ * shp.weights[qp]
         mul!(ElementMatrices.CB, C, B_qp)
         mul!(ElementMatrices.Kuu, B_qp', ElementMatrices.CB, scaling, 1.0)
-        
-        if compute_mass
-            N = shp.N[qp]
-            m_factor = mat.mass_properties[:ρ] * scaling
-            Muu = ElementMatrices.Muu
-            
-            @simd for jb in 1:NN
-                j_base = (jb-1)*D
-                for ib in 1:NN
-                    i_base = (ib-1)*D
-                    m = m_factor * N[ib] * N[jb]
-                    for α in 1:D
-                        Muu[i_base + α, j_base + α] += m
-                    end
+    end
+
+    if compute_mass !== :none
+        ρ = getfield(mat, :ρ)::Float64
+        NNT_e = B_e.mass_template  # precomputed Σ_qp N_i·N_j·|detJ|·w
+        Muu = ElementMatrices.Muu
+
+        if compute_mass === :consistent
+            @inbounds for j in 1:NN, i in 1:NN
+                m = ρ * NNT_e[i, j]
+                for α in 1:D
+                    Muu[(i-1)*D + α, (j-1)*D + α] += m
+                end
+            end
+        else  # :lumped — row-sum of consistent, placed on diagonal
+            @inbounds for i in 1:NN
+                mi = zero(eltype(Muu))
+                @simd for j in 1:NN
+                    mi += NNT_e[i, j]
+                end
+                mi *= ρ
+                for α in 1:D
+                    idx = (i-1)*D + α
+                    Muu[idx, idx] += mi
                 end
             end
         end
@@ -212,40 +371,46 @@ end
 
 function compute_element_matrices_thermal!(
     ElementMatrices::ThermalElementMatrices, mat::ThermalMaterial, B_e::BElem,
-    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int; compute_mass::Bool=false) where {NN,NGP,D}
-    
-    fill!(ElementMatrices.Kss, 0.0)
-    κ = mat.κ
+    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int; compute_mass::Symbol=:none) where {NN,NGP,D}
 
-    if compute_mass
+    fill!(ElementMatrices.Kss, 0.0)
+    κ = getfield(mat, :κ)
+
+    if compute_mass !== :none
         allocate_mass_matrix!(ElementMatrices, NN)
         fill!(ElementMatrices.Css, 0.0)
     end
-    
+
     G_e = B_e.vector_gradient_operator
 
     @inbounds for qp in 1:NGP
         detJ = abs(jacs[qp, e][1])
         scaling   = detJ * shp.weights[qp]
-        G    = @view G_e[:, :, qp] 
+        G    = @view G_e[:, :, qp]
 
         # K += G' * κ * G * scaling
         mul!(ElementMatrices.κG, κ, G)
         mul!(ElementMatrices.Kss, G', ElementMatrices.κG, scaling, 1.0)
+    end
 
-        if compute_mass
-            # Css += (ρ*c*dV) * N * N'
-            N = shp.N[qp]
-            mfac = mat.mass_properties[:ρ] * mat.c * scaling
-            if N isa StridedVector{<:BlasFloat}
-                BLAS.ger!(mfac, N, N, ElementMatrices.Css)
-            else
-                @inbounds for j in 1:NN
-                    Nj = N[j]
-                    @simd for i in 1:NN
-                        ElementMatrices.Css[i,j] += mfac * N[i] * Nj
-                    end
+    if compute_mass !== :none
+        ρc = getfield(mat, :ρ)::Float64 * getfield(mat, :c)::Float64
+        NNT_e = B_e.mass_template
+        Css = ElementMatrices.Css
+
+        if compute_mass === :consistent
+            @inbounds for j in 1:NN
+                @simd for i in 1:NN
+                    Css[i, j] += ρc * NNT_e[i, j]
                 end
+            end
+        else  # :lumped
+            @inbounds for i in 1:NN
+                mi = zero(eltype(Css))
+                @simd for j in 1:NN
+                    mi += NNT_e[i, j]
+                end
+                Css[i, i] += ρc * mi
             end
         end
     end
@@ -254,27 +419,27 @@ end
 
 function compute_element_matrices_piezo!(
     ElementMatrices::PiezoElementMatrices, mat::PiezoelectricMaterial, B_e::BElem,
-    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int; compute_mass::Bool=false) where {NN,NGP,D}
-    
-    fill!(ElementMatrices.Kuu, 0.0); fill!(ElementMatrices.Kus, 0.0); fill!(ElementMatrices.Kss, 0.0)
-    C, ε, eT = mat.C, mat.ε, transpose(mat.e)
+    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int; compute_mass::Symbol=:none) where {NN,NGP,D}
 
-    if compute_mass
+    fill!(ElementMatrices.Kuu, 0.0); fill!(ElementMatrices.Kus, 0.0); fill!(ElementMatrices.Kss, 0.0)
+    C, ε, eT = getfield(mat, :C), getfield(mat, :ε), transpose(getfield(mat, :e))
+
+    if compute_mass !== :none
         allocate_mass_matrix!(ElementMatrices, D, NN)
         fill!(ElementMatrices.Muu, 0.0)
     end
-    
+
     Bv_e = B_e.voigt_gradient_operator
     Gs_e = B_e.vector_gradient_operator
 
     @inbounds for qp in 1:NGP
         detJ = abs(jacs[qp, e][1])
         scaling = detJ * shp.weights[qp]
-        
+
         Bv = @view Bv_e[:, :, qp]
         Gs = @view Gs_e[:, :, qp]
-        
-        # Stiffness sub-matrices 
+
+        # Stiffness sub-matrices
         mul!(ElementMatrices.CB, C, Bv)
         mul!(ElementMatrices.Kuu, Bv', ElementMatrices.CB, scaling, 1.0)
 
@@ -283,20 +448,30 @@ function compute_element_matrices_piezo!(
 
         mul!(ElementMatrices.εG, ε, Gs)
         mul!(ElementMatrices.Kss, Gs', ElementMatrices.εG, scaling, 1.0)
-        
-        if compute_mass
-            N = shp.N[qp]
-            m_factor = mat.mass_properties[:ρ] * scaling
-            Muu = ElementMatrices.Muu
+    end
 
-            @simd for jb in 1:NN
-                j_base = (jb-1)*D
-                for ib in 1:NN
-                    i_base = (ib-1)*D
-                    m = m_factor * N[ib] * N[jb]
-                    for α in 1:D
-                        Muu[i_base + α, j_base + α] += m
-                    end
+    if compute_mass !== :none
+        ρ = getfield(mat, :ρ)::Float64
+        NNT_e = B_e.mass_template
+        Muu = ElementMatrices.Muu
+
+        if compute_mass === :consistent
+            @inbounds for j in 1:NN, i in 1:NN
+                m = ρ * NNT_e[i, j]
+                for α in 1:D
+                    Muu[(i-1)*D + α, (j-1)*D + α] += m
+                end
+            end
+        else  # :lumped
+            @inbounds for i in 1:NN
+                mi = zero(eltype(Muu))
+                @simd for j in 1:NN
+                    mi += NNT_e[i, j]
+                end
+                mi *= ρ
+                for α in 1:D
+                    idx = (i-1)*D + α
+                    Muu[idx, idx] += mi
                 end
             end
         end
@@ -304,8 +479,61 @@ function compute_element_matrices_piezo!(
     return nothing
 end
 
+function compute_element_matrices_stokes!(
+    ElementMatrices::StokesElementMatrices, mat::StokesMaterial, B_e::BElem,
+    shp::FESD{NN,NGP,D}, jacs::BJacs, e::Int) where {NN,NGP,D}
 
-# Assembly Logic 
+    fill!(ElementMatrices.Kvv, 0.0)
+    fill!(ElementMatrices.Kvp, 0.0)
+
+    μ = getfield(mat, :μ)::Float64
+    n_p = size(ElementMatrices.Kvp, 2)
+
+    # Viscous stiffness tensor C_mu (Voigt, engineering shear convention)
+    # σ_ij = 2μ d_ij  →  in Voigt: σ = C_mu * d
+    # C_mu = diag(2μ, 2μ, [2μ,] μ, [μ, μ])
+    C_mu = if D == 2
+        @SMatrix [2μ 0.0 0.0; 0.0 2μ 0.0; 0.0 0.0 μ]
+    else
+        @SMatrix [2μ 0.0 0.0 0.0 0.0 0.0;
+                  0.0 2μ 0.0 0.0 0.0 0.0;
+                  0.0 0.0 2μ 0.0 0.0 0.0;
+                  0.0 0.0 0.0 μ 0.0 0.0;
+                  0.0 0.0 0.0 0.0 μ 0.0;
+                  0.0 0.0 0.0 0.0 0.0 μ]
+    end
+
+    B_voigt_e = B_e.voigt_gradient_operator   # nstr × (D*NN) × NGP
+    Np_e      = B_e.scalar_interpolation_operator  # 1 × n_p × NGP
+
+    @inbounds for qp in 1:NGP
+        detJ = abs(jacs[qp, e][1])
+        dΩ = detJ * shp.weights[qp]
+
+        B_qp = @view B_voigt_e[:, :, qp]  # nstr × (D*NN)
+
+        # Kvv += B' * C_mu * B * dΩ
+        mul!(ElementMatrices.CB, C_mu, B_qp)
+        mul!(ElementMatrices.Kvv, B_qp', ElementMatrices.CB, dΩ, 1.0)
+
+        # Kvp[I, j] -= div(N_I) * Np_j * dΩ
+        # div(N_I) = B[1,I] + B[2,I] (+ B[3,I] in 3D)
+        for j in 1:n_p
+            Np_j = Np_e[1, j, qp]
+            for I in 1:D*NN
+                div_NI = B_qp[1, I] + B_qp[2, I]
+                if D == 3
+                    div_NI += B_qp[3, I]
+                end
+                ElementMatrices.Kvp[I, j] -= div_NI * Np_j * dΩ
+            end
+        end
+    end
+    return nothing
+end
+
+
+# Assembly Logic
 
 function scatter_block!(
     I_global, J_global, V_global, ptr::Int,
@@ -334,28 +562,55 @@ function assemble_system_matrices!(
     materials::Vector{<:AbstractMaterial}, spatial_dim::Int,
     geometric_data::GeometricData,
     material_indices_per_element::Vector{Int},
-    compute_mass::Bool,
+    compute_mass::Symbol,
     compute_forces::Bool,
-    boundary_data,  
+    boundary_data,
     nodal_forces::Union{Nothing,Dict},
     boundary_faces::Union{Nothing,Dict},
-    local_force_vectors::Dict{Symbol, Vector{Vector{Float64}}})
+    local_force_vectors::Dict{Symbol, Vector{Vector{Float64}}},
+    dofs_per_node::Int, Nu::Int, Ns::Int)
 
     Ne, NN = size(connectivity)
-    reference_material = materials[1]
-    dofs_per_node = get_dofs_per_node(reference_material)
     shape_functions, jacobians, B_operators = geometric_data.shape_function_data, geometric_data.jacobian_transformation_data, geometric_data.differential_operator_matrices
     D = spatial_dim
-    Nu, Ns = dofs_u_per_node(reference_material), dofs_s_per_node(reference_material)
 
     elastic_matrices = nothing
-    thermal_matrices = nothing 
+    thermal_matrices = nothing
     piezo_matrices = nothing
     poro_matrices = nothing
+    stokes_matrices = nothing
+    beam_matrices = nothing
 
-    # Local DOF 
-    mech_dofs = Nu > 0 ? Vector{Int}(undef, spatial_dim * NN) : nothing
+    # Local DOFs. Nu is the number of mechanical/vector unknowns per node.
+    # It equals spatial_dim for continuum mechanics and Stokes, but is 6 for a
+    # spatial beam.
+    mech_dofs = Nu > 0 ? Vector{Int}(undef, Nu * NN) : nothing
     scalar_dofs = Ns > 0 ? Vector{Int}(undef, NN) : nothing
+
+    # Stokes-specific: pressure DOFs (only corner nodes for P2/P1)
+    _is_stokes = materials[1] isa StokesMaterial
+    p_node_indices = _is_stokes ? pressure_nodes_indices(NN, D) : Int[]
+    n_p_local = length(p_node_indices)
+    pressure_dofs = n_p_local > 0 ? Vector{Int}(undef, n_p_local) : nothing
+    # Total velocity DOFs = D * num_nodes, pressure DOFs start after
+    Nu_total = _is_stokes ? D * size(nodes, 1) : 0
+    # Build node → pressure index map (0 if node has no pressure DOF)
+    p1_map = if _is_stokes
+        n_nodes = size(nodes, 1)
+        corner_nodes = sort!(unique(vec(connectivity[:, p_node_indices])))
+       map = zeros(Int, n_nodes)
+        for (k, nd) in enumerate(corner_nodes)
+           map[nd] = k
+        end
+       map
+    else
+        Int[]
+    end
+
+    # Pre-allocate combined DOF vector for piezoelectric force assembly.
+    combined_conn = (Nu > 0 && Ns > 0) ?
+                    Vector{Int}(undef, Nu * NN + NN) :
+                    nothing
 
     stiffness_ptr = 1
     mass_ptr = 1
@@ -364,7 +619,50 @@ function assemble_system_matrices!(
         current_material = materials[material_indices_per_element[e]]
         element_connectivity = connectivity[e, :]
 
-        if current_material isa ElasticMaterial
+        if current_material isa BeamMaterial3D
+            beam_matrices === nothing &&
+                (beam_matrices = allocate_element_matrices(current_material, NN))
+
+            compute_element_matrices_beam!(
+                beam_matrices,
+                current_material,
+                B_operators[e],
+                shape_functions,
+                jacobians,
+                e;
+                compute_mass=compute_mass,
+            )
+
+            local_mech_dofs!(
+                mech_dofs,
+                element_connectivity,
+                dofs_per_node,
+                6,
+            )
+
+            stiffness_ptr += scatter_block!(
+                I.K,
+                J.K,
+                V.K,
+                stiffness_ptr,
+                beam_matrices.Kbb,
+                mech_dofs,
+                mech_dofs,
+            )
+
+            if compute_mass !== :none
+                mass_ptr += scatter_block!(
+                    I.M,
+                    J.M,
+                    V.M,
+                    mass_ptr,
+                    beam_matrices.Mbb,
+                    mech_dofs,
+                    mech_dofs,
+                )
+            end
+
+        elseif current_material isa ElasticMaterial
             elastic_matrices === nothing && (elastic_matrices = allocate_element_matrices(current_material, NN))
             compute_element_matrices_elastic!(elastic_matrices, current_material, B_operators[e], shape_functions, jacobians, e; compute_mass=compute_mass)
             local_mech_dofs!(mech_dofs, element_connectivity, dofs_per_node, D)
@@ -373,13 +671,12 @@ function assemble_system_matrices!(
             stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, elastic_matrices.Kuu, mech_dofs, mech_dofs)
 
             # Mass matrix assembly
-            if compute_mass
-                allocate_mass_matrix!(elastic_matrices, spatial_dim, NN)
+            if compute_mass !== :none
                 mass_ptr += scatter_block!(I.M, J.M, V.M, mass_ptr, elastic_matrices.Muu, mech_dofs, mech_dofs)
             end
 
             # Force vector assembly
-            if compute_forces    
+            if compute_forces
                 assemble_F_elem!(current_material, mech_dofs, nodes,
                                        jacobians, B_operators[e], shape_functions,
                                        dofs_per_node,
@@ -395,11 +692,11 @@ function assemble_system_matrices!(
             local_scal_dofs!(scalar_dofs, element_connectivity, dofs_per_node, 0, 1)
             n_local = length(scalar_dofs)
 
-            # Stiffness matrix assembly 
+            # Stiffness matrix assembly
             stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, thermal_matrices.Kss, scalar_dofs, scalar_dofs)
 
-            # Mass matrix assembly  
-            if compute_mass
+            # Mass matrix assembly
+            if compute_mass !== :none
                 for j in 1:n_local
                     global_col_j = scalar_dofs[j]
                     base = mass_ptr + (j-1)*n_local - 1
@@ -433,13 +730,11 @@ function assemble_system_matrices!(
             stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, piezo_matrices.Kss, scalar_dofs, scalar_dofs)
             
             # Mass matrix assembly (only mechanical)
-            if compute_mass
+            if compute_mass !== :none
                 mass_ptr += scatter_block!(I.M, J.M, V.M, mass_ptr, piezo_matrices.Muu, mech_dofs, mech_dofs)
             end
 
-            if compute_forces  
-
-                combined_conn = Vector{Int}(undef, nu + ns)
+            if compute_forces
                 idx = 1
                 @inbounds for node in 1:NN
                    
@@ -459,7 +754,7 @@ function assemble_system_matrices!(
                                        boundary_data.jacobian_fcache, boundary_data.global_dofsforces, boundary_data.face_gauss_fdata,
                                        e)
             end
-        else current_material isa PoroelasticMaterial
+        elseif current_material isa PoroelasticMaterial
             if current_material.B_types == [:strain]
                 elastic_matrices === nothing && (elastic_matrices = allocate_element_matrices(current_material, NN))
                 compute_element_matrices_elastic!(elastic_matrices, current_material, B_operators[e], shape_functions, jacobians, e; compute_mass=compute_mass)
@@ -469,13 +764,12 @@ function assemble_system_matrices!(
                 stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, elastic_matrices.Kuu, mech_dofs, mech_dofs)
 
                 # Mass matrix assembly
-                if compute_mass
-                    allocate_mass_matrix!(elastic_matrices, spatial_dim, NN)
+                if compute_mass !== :none
                     mass_ptr += scatter_block!(I.M, J.M, V.M, mass_ptr, elastic_matrices.Muu, mech_dofs, mech_dofs)
                 end
 
                 # Force vector assembly
-                if compute_forces    
+                if compute_forces
                     assemble_F_elem!(current_material, mech_dofs, nodes,
                                         jacobians, B_operators[e], shape_functions,
                                         dofs_per_node,
@@ -484,9 +778,38 @@ function assemble_system_matrices!(
                                         boundary_data.jacobian_fcache, boundary_data.global_dofsforces, boundary_data.face_gauss_fdata,
                                         e)
                 end
-            
+
             else
                 # Place holder
+            end
+
+        elseif current_material isa StokesMaterial
+            stokes_matrices === nothing && (stokes_matrices = allocate_element_matrices(current_material, NN; n_p_nodes=n_p_local))
+            compute_element_matrices_stokes!(stokes_matrices, current_material, B_operators[e], shape_functions, jacobians, e)
+
+            # Velocity DOFs (fieldwise): node i → DOFs [(i-1)*D+1 : i*D]
+            local_mech_dofs_fieldwise!(mech_dofs, element_connectivity, D)
+
+            # Pressure DOFs (fieldwise): only pressure nodes, offset by Nu_total
+            @inbounds for j in 1:n_p_local
+                nd = element_connectivity[p_node_indices[j]]
+                pressure_dofs[j] = Nu_total + p1_map[nd]
+            end
+
+            # Kvv block → (vel_dofs, vel_dofs)
+            stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, stokes_matrices.Kvv, mech_dofs, mech_dofs)
+
+            # Kvp block → (vel_dofs, p_dofs)
+            stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, stokes_matrices.Kvp, mech_dofs, pressure_dofs)
+
+            # Kpv block → (p_dofs, vel_dofs) = Kvp'
+            Kpv_transposed = transpose(stokes_matrices.Kvp)
+            stiffness_ptr += scatter_block!(I.K, J.K, V.K, stiffness_ptr, Kpv_transposed, pressure_dofs, mech_dofs)
+
+            # Body force assembly
+            if compute_forces
+                assemble_F_elem_stokes!(local_force_vectors, current_material, mech_dofs,
+                                        shape_functions, jacobians, e)
             end
         end
     end
@@ -497,10 +820,37 @@ function assemble_KMF(
     connectivity::Matrix{Int}, nodes::Matrix{Float64},
     materials::Vector{<:AbstractMaterial}, dim::Int,
     connect_elem_phase::Vector{Int}, geom::GeometricData;
-    compute_mass::Bool=false, NodalForces::Union{Nothing, Dict}=nothing,
+    compute_mass::Union{Bool,Symbol}=false, NodalForces::Union{Nothing, Dict}=nothing,
     PointForces::Union{Nothing, Dict}=nothing,
-    BoundaryFace=nothing)
+    BoundaryFace=nothing,
+    body_force::Union{Nothing, Vector{Float64}}=nothing)
+    # Normalize compute_mass: Bool → Symbol
+    mass_type = if compute_mass isa Bool
+        compute_mass ? :consistent : :none
+    else
+        compute_mass::Symbol
+    end
+
     Ne, NN = size(connectivity)
+
+    if any(material isa BeamMaterial3D for material in materials)
+        NodalForces === nothing ||
+            error(
+                "Distributed NodalForces for BeamMaterial3D are not implemented " *
+                "yet. Use PointForces for nodal forces and moments.",
+            )
+
+        BoundaryFace === nothing ||
+            error(
+                "BoundaryFace loading is not defined for line-beam elements " *
+                "yet. Use PointForces for endpoint forces and moments.",
+            )
+
+        body_force === nothing ||
+            error(
+                "The generic beam body-force operator is not implemented yet.",
+            )
+    end
 
     unique_phases = sort(unique(connect_elem_phase))
     if length(unique_phases) != length(materials)
@@ -509,18 +859,42 @@ function assemble_KMF(
     phase_to_material_idx = Dict{Int, Int}(phase => i for (i, phase) in enumerate(unique_phases))
     material_indices_per_element = [phase_to_material_idx[p] for p in connect_elem_phase]
 
-
+    # Function barrier: call _assemble_KMF_inner with mat0 as concrete type
+    # so Julia specializes all downstream calls.
     mat0 = materials[1]
-    dofs_per_node = get_dofs_per_node(mat0)
-    total_dofs = size(nodes, 1) * dofs_per_node
-    
-    nnzK = nnz_K_per_elem(mat0, NN) * Ne
-    nnzM = compute_mass ? nnz_M_per_elem(mat0, NN, true) * Ne : 0
+    return _assemble_KMF_inner(mat0, connectivity, nodes, materials, dim, geom,
+                               material_indices_per_element, mass_type,
+                               NodalForces, PointForces, BoundaryFace, body_force)
+end
+
+# Inner function — Julia will specialize on the concrete type of mat0
+function _assemble_KMF_inner(
+    mat0::MatType, connectivity::Matrix{Int}, nodes::Matrix{Float64},
+    materials::Vector{<:AbstractMaterial}, dim::Int, geom::GeometricData,
+    material_indices_per_element::Vector{Int}, mass_type::Symbol,
+    NodalForces::Union{Nothing, Dict}, PointForces::Union{Nothing, Dict},
+    BoundaryFace, body_force::Union{Nothing, Vector{Float64}}) where {MatType<:AbstractMaterial}
+
+    Ne, NN = size(connectivity)
+    dofs_per_node = get_dofs_per_node(mat0)::Int
+    num_nodes = size(nodes, 1)
+
+    # Stokes uses fieldwise DOFs: D*num_nodes velocity + num_pressure_nodes pressure
+    total_dofs = if mat0 isa StokesMaterial
+        p_indices = pressure_nodes_indices(NN, dim)
+        n_pressure_nodes = length(unique(connectivity[:, p_indices]))
+        dim * num_nodes + n_pressure_nodes
+    else
+        num_nodes * dofs_per_node
+    end::Int
+
+    nnzK = (nnz_K_per_elem(mat0, NN) * Ne)::Int
+    nnzM = (mass_type !== :none ? nnz_M_per_elem(mat0, NN, true) * Ne : 0)::Int
     compute_F = !isnothing(NodalForces) || !isnothing(BoundaryFace) || !isnothing(PointForces) ||
                 any(should_apply_internal_force(m) for m in materials)
     compute_BoundaryFace = !isnothing(BoundaryFace)
-    
-    boundary_data = compute_BoundaryFace ? preprocess_boundary_faces(BoundaryFace, connectivity, materials) : 
+
+    boundary_data = compute_BoundaryFace ? preprocess_boundary_faces(BoundaryFace, connectivity, materials) :
                  (jacobian_fcache=nothing, global_dofsforces=nothing, face_element_map=nothing, face_gauss_fdata=nothing)
 
     I = (K=Vector{Int}(undef, nnzK), M=Vector{Int}(undef, nnzM))
@@ -528,13 +902,38 @@ function assemble_KMF(
     V = (K=Vector{Float64}(undef, nnzK), M=Vector{Float64}(undef, nnzM))
     local_F = make_local_F(mat0, total_dofs, compute_F)
 
-    assemble_system_matrices!(I, J, V, connectivity, nodes, materials, dim, geom, 
-                      material_indices_per_element, compute_mass, compute_F, boundary_data,
-                      NodalForces, BoundaryFace, local_F)
+    # Pre-compute DOF layout as concrete Int values for the hot loop
+    Nu = dofs_u_per_node(mat0)::Int
+    Ns = dofs_s_per_node(mat0)::Int
+
+    assemble_system_matrices!(I, J, V, connectivity, nodes, materials, dim, geom,
+                      material_indices_per_element, mass_type, compute_F, boundary_data,
+                      NodalForces, BoundaryFace, local_F, dofs_per_node, Nu, Ns)
 
     K = sparse(I.K, J.K, V.K, total_dofs, total_dofs)
-    M = compute_mass ? sparse(I.M, J.M, V.M, total_dofs, total_dofs) : spzeros(total_dofs, total_dofs)
+    M = mass_type !== :none ? sparse(I.M, J.M, V.M, total_dofs, total_dofs) : spzeros(total_dofs, total_dofs)
     F = compute_F ? finalize_F(local_F, mat0, total_dofs, dofs_per_node, PointForces) : zeros(total_dofs)
+
+    # Stokes body force: F_vel[I] += ∫ N_I · f dΩ (fieldwise velocity DOFs)
+    if body_force !== nothing && mat0 isa StokesMaterial
+        shp = geom.shape_function_data
+        jacs = geom.jacobian_transformation_data
+        NGP = length(shp.weights)
+        @inbounds for e in 1:Ne
+            elem_conn = @view connectivity[e, :]
+            for qp in 1:NGP
+                detJ = abs(jacs[qp, e][1])
+                dΩ = detJ * shp.weights[qp]
+                N_qp = shp.N[qp]
+                for i in 1:NN
+                    nd = elem_conn[i]
+                    for d in 1:dim
+                        F[(nd-1)*dim + d] += N_qp[i] * body_force[d] * dΩ
+                    end
+                end
+            end
+        end
+    end
 
     return (K=K, M=M, F=F)
 end
@@ -546,11 +945,13 @@ function assemble_KMF(
     compute_mass=false,
     NodalForces::Union{Nothing,Dict}=nothing,
     PointForces::Union{Nothing,Dict}=nothing,
-    BoundaryFace=nothing)
-    
+    BoundaryFace=nothing,
+    body_force::Union{Nothing, Vector{Float64}}=nothing)
+
     Ne = size(connectivity, 1)
     assemble_KMF(connectivity, nodes, [material], dim, ones(Int, Ne), geom;
-                compute_mass=compute_mass, NodalForces=NodalForces, PointForces=PointForces, BoundaryFace=BoundaryFace)
+                compute_mass=compute_mass, NodalForces=NodalForces, PointForces=PointForces,
+                BoundaryFace=BoundaryFace, body_force=body_force)
 end
  
 # Force Computation
@@ -945,11 +1346,11 @@ function compute_element_force!(
             scaling = detJ * shp.weights[qp]
             Bv = @view Bv_e[:, :, qp]
             
-            if mat.symmetry == :out_of_plane
-                add_out_of_plane!(f, Bv, mat.C, scaling)
+            if getfield(mat, :symmetry) === :out_of_plane
+                add_out_of_plane!(f, Bv, getfield(mat, :C), scaling)
 
-            elseif haskey(mat.properties, :α)
-                add_thermal_expansion!(f, Bv, mat.C, scaling)
+            elseif haskey(getfield(mat, :props), :α)
+                add_thermal_expansion!(f, Bv, getfield(mat, :C), scaling)
             else
                 add_volume_mech!(f, shp.N[qp], scaling, b, D)
             end
@@ -1012,8 +1413,8 @@ function compute_element_force!(
             scaling = abs(detJ) * shp.weights[qp]
             Gs = @view Gs_e[:, :, qp]
 
-            if mat.symmetry == :out_of_plane
-                add_out_of_plane!(f, Gs, mat.κ, scaling)
+            if getfield(mat, :symmetry) === :out_of_plane
+                add_out_of_plane!(f, Gs, getfield(mat, :κ), scaling)
             else
                 add_volume_scalar!(f, shp.N[qp], scaling, qv)
             end
@@ -1038,10 +1439,10 @@ function compute_element_force!(
 
     # Volume force calculation block
     if face_conn === nothing
-        if mat.symmetry == :out_of_plane
+        if getfield(mat, :symmetry) === :out_of_plane
             Bu_e = Bdict.voigt_gradient_operator
             Bϕ_e = Bdict.vector_gradient_operator
-            C, e_mat, ε = mat.C, mat.e, mat.ε
+            C, e_mat, ε = getfield(mat, :C), getfield(mat, :e), getfield(mat, :ε)
     
             F_u, F_ϕ = zeros(T, DNN), zeros(T, NN)
             G_u, G_ϕ = zeros(T, DNN), zeros(T, NN)
@@ -1737,3 +2138,374 @@ end
 #     @assert size(Kϕu,1) == Nϕ && size(Kϕu,2) == Nu
 #     return true
 # end
+
+# ─────────────────────────────────────────────────────────────
+# Stokes DOF Map (fieldwise block layout)
+# ─────────────────────────────────────────────────────────────
+
+"""
+    StokesMap
+
+Maps mesh nodes to fieldwise Stokes DOFs:
+- Velocity: node i, component d → DOF (i-1)*dim + d
+- Pressure: corner node with pressure index k → DOF n_vel + k
+
+Total DOFs = n_vel + n_p
+"""
+struct StokesMap
+    n_nodes::Int           # Total mesh nodes
+    dim::Int               # Spatial dimension
+    n_vel::Int             # = dim * n_nodes
+    n_p::Int               # Number of pressure DOFs (unique pressure nodes)
+    p1_map::Vector{Int}    # p1_map[i] = pressure index (0 if node has no pressure DOF)
+end
+
+"""
+    make_stokes_map(conn, n_nodes, dim) → (StokesMap, corner_nodes)
+
+Build the fieldwise Stokes DOF map. Pressure nodes are determined
+from `pressure_nodes_indices` based on element topology.
+"""
+function make_stokes_map(conn::Matrix{Int}, n_nodes::Int, dim::Int)
+    NN = size(conn, 2)
+    p_indices = pressure_nodes_indices(NN, dim)
+    corner_nodes = sort!(unique(vec(conn[:, p_indices])))
+    p1_map = zeros(Int, n_nodes)
+    for (k, nd) in enumerate(corner_nodes)
+        p1_map[nd] = k
+    end
+    n_p = length(corner_nodes)
+    n_vel = dim * n_nodes
+    return StokesMap(n_nodes, dim, n_vel, n_p, p1_map), corner_nodes
+end
+
+"""
+    gidx(sm, nd, comp) → global DOF index
+
+comp = 1..dim → velocity DOF
+comp = dim+1  → pressure DOF of node nd
+"""
+function gidx(sm::StokesMap, nd::Int, comp::Int)
+    if comp <= sm.dim
+        return (nd - 1) * sm.dim + comp
+    else
+        return sm.n_vel + sm.p1_map[nd]
+    end
+end
+
+"""
+    split_stokes_solution(U, sm) → (V=..., P=...)
+
+Split solution vector into velocity V and pressure P parts.
+"""
+function split_stokes_solution(U::AbstractVector, sm::StokesMap)
+    return (V=U[1:sm.n_vel], P=U[sm.n_vel+1:end])
+end
+
+"""
+    stokes_velocity_dofs(sm, node_ids) → Vector{Int}
+
+All velocity DOFs for the given nodes.
+"""
+function stokes_velocity_dofs(sm::StokesMap, node_ids)
+    return [gidx(sm, nd, d) for nd in node_ids for d in 1:sm.dim]
+end
+
+# ─────────────────────────────────────────────────────────────
+# Stokes test helpers: mesh generation and solver wrappers
+# ─────────────────────────────────────────────────────────────
+
+"""
+    stokes_mesh_tri6(nx, ny; x_min=0.0, x_max=1.0, y_min=0.0, y_max=1.0)
+
+Generate a structured Tri6 mesh on [x_min, x_max] × [y_min, y_max].
+Each quad cell is split into 2 triangles; midside nodes are added for P2.
+Returns `(nodes, connectivity)`.
+"""
+function stokes_mesh_tri6(nx::Int, ny::Int;
+                          x_min::Float64=0.0, x_max::Float64=1.0,
+                          y_min::Float64=0.0, y_max::Float64=1.0)
+    dx = (x_max - x_min) / nx
+    dy = (y_max - y_min) / ny
+
+    # Step 1: build corner nodes on (2nx+1) × (2ny+1) grid (for P2)
+    n2x = 2*nx + 1
+    n2y = 2*ny + 1
+    nodes = Matrix{Float64}(undef, n2x * n2y, 2)
+    k = 1
+    for j in 0:2*ny, i in 0:2*nx
+        nodes[k, 1] = x_min + i * dx / 2
+        nodes[k, 2] = y_min + j * dy / 2
+        k += 1
+    end
+
+    # Node index helper (0-based i,j on the 2×-refined grid)
+    nidx(i, j) = j * n2x + i + 1
+
+    # Step 2: build Tri6 connectivity (2 triangles per quad cell)
+    Ne = 2 * nx * ny
+    conn = Matrix{Int}(undef, Ne, 6)
+    e = 1
+    for jj in 0:ny-1, ii in 0:nx-1
+        # Corners of the quad on the 2×-grid
+        i0 = 2*ii; j0 = 2*jj
+        # 4 corners
+        n1 = nidx(i0,   j0)
+        n2 = nidx(i0+2, j0)
+        n3 = nidx(i0+2, j0+2)
+        n4 = nidx(i0,   j0+2)
+        # 4 edge midpoints
+        m12 = nidx(i0+1, j0)
+        m23 = nidx(i0+2, j0+1)
+        m34 = nidx(i0+1, j0+2)
+        m41 = nidx(i0,   j0+1)
+        # Center
+        mc  = nidx(i0+1, j0+1)
+
+        # Triangle 1: n1-n2-n4 (corners), m12, mc, m41 (midside)
+        conn[e, :] = [n1, n2, n4, m12, mc, m41]
+        e += 1
+        # Triangle 2: n2-n3-n4 (corners), m23, m34, mc (midside)
+        conn[e, :] = [n2, n3, n4, m23, m34, mc]
+        e += 1
+    end
+
+    return nodes, conn
+end
+
+"""
+    stokes_boundary_sets(nodes; x_left, x_right, y_bottom, y_top)
+
+Return a NamedTuple `(left, right, bottom, top)` of node index vectors
+for the four edges of a rectangular domain.
+"""
+function stokes_boundary_sets(nodes::Matrix{Float64};
+                              x_left::Float64=0.0, x_right::Float64=1.0,
+                              y_bottom::Float64=0.0, y_top::Float64=1.0)
+    left   = findall(isapprox.(nodes[:,1], x_left;   atol=1e-12))
+    right  = findall(isapprox.(nodes[:,1], x_right;  atol=1e-12))
+    bottom = findall(isapprox.(nodes[:,2], y_bottom; atol=1e-12))
+    top    = findall(isapprox.(nodes[:,2], y_top;    atol=1e-12))
+    return (left=left, right=right, bottom=bottom, top=top)
+end
+
+"""
+    first_p1_node(node_set, sm) → Int
+
+Return the first node in `node_set` that carries a pressure DOF.
+"""
+function first_p1_node(node_set, sm::StokesMap)
+    for nd in node_set
+        sm.p1_map[nd] > 0 && return nd
+    end
+    error("No P1 node found in the given node set")
+end
+
+"""
+    solve_stokes_via_solve!(nodes, conn, mat; vel_bcs, p_fix, p_val=0.0)
+
+Assemble and solve a Stokes problem with velocity BCs specified as tuples:
+  `vel_bcs = [(node_set, fix_ux::Bool, fix_uy::Bool, ux_val, uy_val), ...]`
+and a single pressure pin node `p_fix`.
+Returns `(u, v, p, U)` where u,v are per-node velocity, p is per-node pressure.
+"""
+function solve_stokes_via_solve!(
+        nodes::Matrix{Float64}, conn::Matrix{Int}, mat::StokesMaterial;
+        vel_bcs::Vector=Tuple{Vector{Int},Bool,Bool,Float64,Float64}[],
+        p_fix::Int=0, p_val::Float64=0.0)
+
+    dim = mat.dim
+    sm, _ = make_stokes_map(conn, size(nodes, 1), dim)
+    geom = precompute_geometric_data(:Tri6, 2, dim, conn, nodes, mat)
+    res = assemble_KMF(conn, nodes, mat, dim, geom)
+    n_dof = sm.n_vel + sm.n_p
+
+    # Build Dirichlet DOFs/vals
+    dofs = Int[]
+    vals = Float64[]
+
+    for bc_tuple in vel_bcs
+        node_set, fix_ux, fix_uy, ux_val, uy_val = bc_tuple
+        for nd in node_set
+            if fix_ux
+                push!(dofs, gidx(sm, nd, 1))
+                push!(vals, ux_val)
+            end
+            if fix_uy
+                push!(dofs, gidx(sm, nd, 2))
+                push!(vals, uy_val)
+            end
+        end
+    end
+
+    # Pin pressure
+    if p_fix > 0 && sm.p1_map[p_fix] > 0
+        push!(dofs, gidx(sm, p_fix, dim + 1))
+        push!(vals, p_val)
+    end
+
+    bc = StokesDirichletBC(dofs, vals)
+    U = solve!(res.K, res.F, zeros(n_dof), [bc])
+
+    split = split_stokes_solution(U, sm)
+    u = split.V[1:2:end]
+    v = split.V[2:2:end]
+    p = zeros(size(nodes, 1))
+    for i in 1:size(nodes, 1)
+        sm.p1_map[i] > 0 && (p[i] = U[sm.n_vel + sm.p1_map[i]])
+    end
+
+    return u, v, p, U
+end
+
+"""
+    solve_stokes_nodewise_via_solve!(nodes, conn, mat; vel_nodes, ux_fun, uy_fun,
+                                     p_fix=0, p_val=0.0, pressure_gauge=:pin)
+
+Assemble and solve a Stokes problem with per-node velocity functions.
+`ux_fun(x,y)` and `uy_fun(x,y)` provide Dirichlet values at `vel_nodes`.
+`pressure_gauge` can be `:pin` (fix one node) or `:mean` (zero-mean constraint).
+"""
+function solve_stokes_nodewise_via_solve!(
+        nodes::Matrix{Float64}, conn::Matrix{Int}, mat::StokesMaterial;
+        vel_nodes::Vector{Int}=Int[],
+        ux_fun=nothing, uy_fun=nothing,
+        p_fix::Int=0, p_val::Float64=0.0,
+        pressure_gauge::Symbol=:pin)
+
+    dim = mat.dim
+    sm, _ = make_stokes_map(conn, size(nodes, 1), dim)
+    geom = precompute_geometric_data(:Tri6, 2, dim, conn, nodes, mat)
+    res = assemble_KMF(conn, nodes, mat, dim, geom)
+    n_dof = sm.n_vel + sm.n_p
+
+    dofs = Int[]
+    vals = Float64[]
+
+    for nd in vel_nodes
+        x, y = nodes[nd, 1], nodes[nd, 2]
+        if ux_fun !== nothing
+            push!(dofs, gidx(sm, nd, 1))
+            push!(vals, ux_fun(x, y))
+        end
+        if uy_fun !== nothing
+            push!(dofs, gidx(sm, nd, 2))
+            push!(vals, uy_fun(x, y))
+        end
+    end
+
+    if pressure_gauge === :pin && p_fix > 0 && sm.p1_map[p_fix] > 0
+        push!(dofs, gidx(sm, p_fix, dim + 1))
+        push!(vals, p_val)
+    end
+
+    bc = StokesDirichletBC(dofs, vals)
+
+    K = copy(res.K)
+    F = copy(res.F)
+
+    if pressure_gauge === :mean
+        # Add zero-mean pressure constraint via Lagrange multiplier
+        p_dof_indices = [sm.n_vel + sm.p1_map[i] for i in 1:sm.n_nodes if sm.p1_map[i] > 0]
+        # Augment system: [K C'; C 0] [U; λ] = [F; 0]
+        n_orig = size(K, 1)
+        I_aug = Int[]; J_aug = Int[]; V_aug = Float64[]
+        for pd in p_dof_indices
+            push!(I_aug, n_orig + 1); push!(J_aug, pd); push!(V_aug, 1.0)
+            push!(I_aug, pd); push!(J_aug, n_orig + 1); push!(V_aug, 1.0)
+        end
+        C_aug = sparse(I_aug, J_aug, V_aug, n_orig + 1, n_orig + 1)
+        K_aug = blockdiag(K, spzeros(1, 1)) + C_aug
+        F_aug = [F; 0.0]
+
+        # Apply velocity BCs on augmented system
+        for (d, v) in zip(dofs, vals)
+            for j in axes(K_aug, 2)
+                K_aug[d, j] = 0.0
+            end
+            K_aug[d, d] = 1.0
+            F_aug[d] = v
+        end
+
+        U_aug = K_aug \ F_aug
+        U = U_aug[1:n_dof]
+    else
+        U = solve!(K, F, zeros(n_dof), [bc])
+    end
+
+    split = split_stokes_solution(U, sm)
+    u = split.V[1:2:end]
+    v = split.V[2:2:end]
+    p = zeros(size(nodes, 1))
+    for i in 1:size(nodes, 1)
+        sm.p1_map[i] > 0 && (p[i] = U[sm.n_vel + sm.p1_map[i]])
+    end
+
+    return u, v, p, U
+end
+
+"""
+    solve_stokes_periodic_channel_body_force(nx, ny; L, h, mu, body_force_x)
+
+Solve Poiseuille-type channel flow with periodic BCs in x, no-slip on top/bottom,
+and a horizontal body force. Returns `(U, nodes, stokes_map, conn)`.
+"""
+function solve_stokes_periodic_channel_body_force(
+        nx::Int, ny::Int;
+        L::Float64=2.0, h::Float64=1.0,
+        mu::Float64=1.0, body_force_x::Float64=1.0)
+
+    dim = 2
+    nodes, conn = stokes_mesh_tri6(nx, ny; x_min=0.0, x_max=L, y_min=0.0, y_max=h)
+    mat = StokesMaterial(dim; μ=mu)
+    sm, _ = make_stokes_map(conn, size(nodes, 1), dim)
+    geom = precompute_geometric_data(:Tri6, 2, dim, conn, nodes, mat)
+
+    bf = [body_force_x, 0.0]
+    res = assemble_KMF(conn, nodes, mat, dim, geom; body_force=bf)
+    n_dof = sm.n_vel + sm.n_p
+
+    # No-slip on bottom and top
+    bottom = findall(isapprox.(nodes[:, 2], 0.0; atol=1e-12))
+    top    = findall(isapprox.(nodes[:, 2], h;   atol=1e-12))
+    noslip_nodes = unique(vcat(bottom, top))
+
+    dofs = Int[]
+    vals = Float64[]
+    for nd in noslip_nodes
+        push!(dofs, gidx(sm, nd, 1)); push!(vals, 0.0)
+        push!(dofs, gidx(sm, nd, 2)); push!(vals, 0.0)
+    end
+
+    # Periodic in x: left-right velocity pairs
+    left  = findall(isapprox.(nodes[:, 1], 0.0; atol=1e-12))
+    right = findall(isapprox.(nodes[:, 1], L;   atol=1e-12))
+
+    # Match left/right by y-coordinate
+    left_sorted  = sort(left, by=n -> nodes[n, 2])
+    right_sorted = sort(right, by=n -> nodes[n, 2])
+
+    vel_pairs = Tuple{Int,Int}[]
+    p_pairs   = Tuple{Int,Int}[]
+    for (ln, rn) in zip(left_sorted, right_sorted)
+        push!(vel_pairs, (ln, rn))
+        if sm.p1_map[ln] > 0 && sm.p1_map[rn] > 0
+            push!(p_pairs, (ln, rn))
+        end
+    end
+
+    bc_noslip   = StokesDirichletBC(dofs, vals)
+    bc_periodic = StokesPeriodicHomogenizationBC(vel_pairs, p_pairs, sm)
+
+    # Pin one interior pressure node
+    interior_p = findfirst(i -> sm.p1_map[i] > 0 &&
+                           !(i in Set(noslip_nodes)) &&
+                           !isapprox(nodes[i, 1], 0.0; atol=1e-12) &&
+                           !isapprox(nodes[i, 1], L; atol=1e-12),
+                           1:size(nodes, 1))
+    bc_pin = StokesDirichletBC([gidx(sm, interior_p, dim + 1)], [0.0])
+
+    U = solve!(res.K, res.F, zeros(n_dof), [bc_noslip, bc_pin, bc_periodic])
+
+    return (U=U, nodes=nodes, stokes_map=sm, conn=conn)
+end

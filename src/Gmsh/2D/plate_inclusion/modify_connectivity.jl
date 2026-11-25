@@ -15,9 +15,7 @@
     - Validates element family and order
     - Checks for proper array length
     - Uses element configuration dictionary
-"""
-
-function reshape_elements(elements, element_type, element_order)
+""" function reshape_elements(elements, element_type, element_order)
     family = get_element_family(element_type)
     n_nodes = get_node_count(family, element_order)
     check_element_length(elements, n_nodes)

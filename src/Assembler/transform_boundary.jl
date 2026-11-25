@@ -16,9 +16,7 @@
     - Le degré de liberté en "x" pour un nœud est calculé comme "node_index * 2 - 1".
     - Le degré de liberté en "y" pour un nœud est calculé comme "node_index * 2".
 
-"""
-
-function Transform_boundary(ind)
+""" function Transform_boundary(ind)
     length_Dof = length(ind)
     Boundary_Dof = zeros(Int, length_Dof, 2)
     for e in 1:length_Dof

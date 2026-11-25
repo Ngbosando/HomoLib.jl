@@ -1,0 +1,38 @@
+{
+  "status": "passed",
+  "test_assertions": 3174,
+  "benchmark": {
+    "elements": 1500,
+    "type": "Pri15",
+    "warmup_excluded": true,
+    "repetitions": 3,
+    "statistic": "median",
+    "legacy_seconds": 0.1210998,
+    "reused_precomputation_seconds": 0.0222281,
+    "fresh_precomputation_seconds": 0.0227212,
+    "speedup": 5.448049990777439,
+    "legacy_allocated_bytes": 42622957.0,
+    "new_allocated_bytes": 35772609.0,
+    "element_kernel_allocated_bytes": 0
+  },
+  "operator_relative_errors_and_FRF_dB_errors": {
+    "closed_H": 3.151362720274345e-13,
+    "closed_M": 7.120533930308636e-15,
+    "closed_R": 0.0,
+    "closed_B": 1.1802113290456625e-14,
+    "closed_FRF_dB": 0.0,
+    "open_H": 1.995203789013371e-13,
+    "open_M": 2.8386965670557534e-15,
+    "open_R": 2.9785810162974926e-15,
+    "open_B": 1.1670330363613077e-14,
+    "open_FRF_dB": 0.0
+  },
+  "FRF_frequencies_Hz": [
+    140,
+    1000,
+    1180,
+    1940,
+    1945
+  ],
+  "study_julia_files": 8
+}

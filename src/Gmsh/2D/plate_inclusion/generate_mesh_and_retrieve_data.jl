@@ -48,9 +48,7 @@
     - Implements periodic boundary conditions
     - Applies boundary layer refinement for quad elements
     - Returns sorted and filtered node/element data
-"""
-
-    function generate_mesh_and_retrieve_data(output_file,
+""" function generate_mesh_and_retrieve_data(output_file,
                                         B_B, B_D, B_H, B_G,
                                         inclusion_frontier,
                                         inclusion_surfaces,

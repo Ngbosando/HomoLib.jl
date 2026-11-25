@@ -5,13 +5,15 @@
 function int_rule(::TetrahedralElement, order::Int)
     @assert order ≥ 1 && order ≤ 5 "Supported integration orders: 1–5 for Tetrahedron"
 
+    # Poids normalises au volume du tetraedre de reference (1/6),
+    # comme les regles triangle le sont a l'aire de reference (1/2).
     if order == 1
-        # 1-point rule 
+        # 1-point rule
         pts = [(1/4, 1/4, 1/4)]
-        weights = [1.0]
+        weights = (1/6) .* [1.0]
 
     elseif order == 2
-        # 4-point rule 
+        # 4-point rule
         a = 0.5854101966249685
         b = 0.1381966011250105
         pts = [
@@ -20,10 +22,10 @@ function int_rule(::TetrahedralElement, order::Int)
             (b, a, b),
             (b, b, a)
         ]
-        weights = fill(0.25, 4) 
+        weights = fill(0.25 / 6, 4)
 
     elseif order == 3
-        # 5-point rule (degree 3) 
+        # 5-point rule (degree 3)
         pts = [
             (1/4, 1/4, 1/4),
             (1/2, 1/6, 1/6),
@@ -31,7 +33,7 @@ function int_rule(::TetrahedralElement, order::Int)
             (1/6, 1/6, 1/2),
             (1/6, 1/6, 1/6)
         ]
-        weights = [-4/5, 9/20, 9/20, 9/20, 9/20]  
+        weights = (1/6) .* [-4/5, 9/20, 9/20, 9/20, 9/20]
 
     elseif order == 4
         # 8-point rule (degree 4)
@@ -54,7 +56,7 @@ function int_rule(::TetrahedralElement, order::Int)
             0.00167953517588677
         ]
         total = sum(base_weights)
-        scale = 1.0 / total
+        scale = 1.0 / (6.0 * total)
         weights = base_weights .* scale
 
     elseif order == 5
@@ -101,7 +103,7 @@ function int_rule(::TetrahedralElement, order::Int)
             0.0250000000000000
         ]
         total = sum(base_weights)
-        scale = 1.0 / total
+        scale = 1.0 / (6.0 * total)
         weights = base_weights .* scale
 
     else

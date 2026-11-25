@@ -17,9 +17,7 @@
     # Notes
     - Uses a tolerance of 1e-12 to identify boundary nodes
     - Works for both structured and unstructured meshes
-"""
-
-function getBoundaryNodes(nodeCoordinates, L)
+""" function getBoundaryNodes(nodeCoordinates, L)
     # Initialisation des vecteurs pour stocker les indices des nœuds sur les frontières
     leftBoundaryNodes = Int[]  # Nœuds sur la frontière gauche (x ≈ 0)
     rightBoundaryNodes = Int[] # Nœuds sur la frontière droite (x ≈ L)

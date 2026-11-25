@@ -15,9 +15,7 @@
     # Notes
     - Creates a rectangle with corners at (0,0) to (width,height)
     - Returns geometry tags for further operations
-"""
-
-function create_plate(
+""" function create_plate(
     plate_width, 
     plate_height)
 
