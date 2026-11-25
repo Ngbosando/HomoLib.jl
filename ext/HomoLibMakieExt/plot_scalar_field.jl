@@ -39,20 +39,32 @@ end
 
 function plot_skelleton(nodes, elements,  elemPhase , element_type)
     subdivided_elements = subdivide_element(elements, element_type)
-    matrix_tag = findmax(countmap(elemPhase))[2]
+    matrix_tag = most_frequent_phase(elemPhase)
     
     Ne = size(elements,1)
     field = [elemPhase[i] == matrix_tag ? :blue : :red for i in 1:Ne]
-    # Create geometry objects
-    points = [Point2f(row...) for row in eachrow(nodes)]
-    
     is_tri = startswith(string(element_type), "Tri")
     face_type = is_tri ? TriangleFace : QuadFace
-    faces = [face_type(element...) for element in eachrow(subdivided_elements)]
-    
+
+    # Makie colore par sommet : chaque sous-face reçoit ses propres sommets,
+    # tous de la couleur de son élément (sous-faces d'un élément consécutives).
+    n_sub = length(subdivided_elements) ÷ Ne
+    points = Point2f[]
+    colors = Symbol[]
+    faces = face_type[]
+    for (j, sub) in enumerate(subdivided_elements)
+        c = field[(j - 1) ÷ n_sub + 1]
+        first_vertex = length(points) + 1
+        for n in sub
+            push!(points, Point2f(nodes[n, 1], nodes[n, 2]))
+            push!(colors, c)
+        end
+        push!(faces, face_type(first_vertex:length(points)...))
+    end
+
     # Create and plot mesh
     mesh_obj = GeometryBasics.Mesh(points, faces)
-    fig, ax, plt = mesh(mesh_obj, color = field, colormap = :jet)
+    fig, ax, plt = mesh(mesh_obj, color = colors)
 
     
     return fig

@@ -42,7 +42,7 @@
     fig = Figure(size = (800, 600))
     ax = Axis(fig[1, 1]; aspect = DataAspect(), title = "Mesh Structure")
    
-    matrix_tag = findmax(countmap(elemPhase))[2]
+    matrix_tag = most_frequent_phase(elemPhase)
 
     for (i, element) in enumerate(eachrow(elements))
         coords = nodes[element, 1:2]
