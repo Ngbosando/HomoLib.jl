@@ -1,4 +1,5 @@
 /Manifest.toml
+/examples/Manifest.toml
 
 # --- Données de calcul et résultats (restent sur disque, hors git) ---
 *.jls
