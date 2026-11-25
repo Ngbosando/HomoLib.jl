@@ -1,18 +1,7 @@
-include("create_circular_inclusion.jl")
-include("create_elliptical_inclusion.jl")
-include("create_square_inclusion.jl")
-include("create_triangular_inclusion.jl")
-include("create_inclusion.jl")
-include("define_physical_groups.jl")
-include("create_plate.jl")
-include("generate_inclusions.jl")
-include("generate_mesh_and_retrieve_data.jl")
-include("initialize_gmsh.jl")
-include("modify_connectivity.jl")
-include("assign_PhysicalGroups.jl")
-include("sort_periodic_nodes.jl")
-include("filter_and_sort_nodes.jl")
-include("extract_border_nodes_from_elements.jl")
+include("inclusion_shapes.jl")
+include("plate_geometry.jl")
+include("meshing.jl")
+include("node_processing.jl")
 
 """
     generate_transfinite_plate_with_inclusions(

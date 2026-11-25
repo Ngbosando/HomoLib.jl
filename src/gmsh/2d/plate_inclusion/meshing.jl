@@ -1,3 +1,7 @@
+# gmsh/2d/plate_inclusion/meshing.jl — Initialisation Gmsh, maillage et récupération des données
+# (fusion de 2 fichiers, sans modification)
+
+# ---------- ex generate_mesh_and_retrieve_data.jl ----------
 """
     generate_mesh_and_retrieve_data(
         output_file,
@@ -219,3 +223,23 @@
         return ind_G, ind_D, ind_B, ind_H, ind_C, elements,
             nodes_x, nodes_y, elemPhase, physGroups, border_nodes
     end
+
+# ---------- ex initialize_gmsh.jl ----------
+using Gmsh:gmsh
+using Random
+
+"""
+    initialize_gmsh()
+
+    Initialize GMSH and create a new model.
+
+    # Notes
+    - Must be called before any other GMSH operations
+    - Sets terminal output level to 1 (basic messages)
+    - Creates a default model named "TransfinitePlateWithInclusions"
+"""
+function initialize_gmsh()
+    gmsh.initialize()
+    gmsh.option.setNumber("General.Terminal", 1)
+    gmsh.model.add("TransfinitePlateWithInclusions")
+end
