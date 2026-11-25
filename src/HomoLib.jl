@@ -135,29 +135,29 @@ struct Lin4 <: LinearElement end
 struct Lin5 <: LinearElement end
 struct Lin6 <: LinearElement end
 
-include("Analytical model/analytical_bound.jl")
-include("Shapes functions/shapes_interpolation.jl")
-include("Quadrature/quadrature.jl")
+include("analytical_model/analytical_bound.jl")
+include("shape_functions/shapes_interpolation.jl")
+include("quadrature/quadrature.jl")
 
-include("Assembler/assemble.jl")
-include("Assembler/degenerated_elements.jl")
-include("Assembler/acoustics.jl")
-include("Solve/solver.jl")
+include("assembler/assemble.jl")
+include("assembler/degenerated_elements.jl")
+include("assembler/acoustics.jl")
+include("solve/solver.jl")
 # stokes.jl removed — Stokes assembly integrated into assemble.jl, BC helpers into solver.jl
-include("Compute properties/effective_properties.jl")
+include("compute_properties/effective_properties.jl")
 
-include("Gmsh/2D/plate_inclusion/generate_transfinite_plate_with_inclusions.jl")
-include("Gmsh/2D/Simple plate/plaque.jl")
-include("Gmsh/2D/Simple plate/quad_patch.jl")
-include("Gmsh/2D/Simple plate/get_boundary.jl")
-include("Gmsh/3D/simple_struct/build_reference_tetrahedron.jl")
+include("gmsh/2d/plate_inclusion/generate_transfinite_plate_with_inclusions.jl")
+include("gmsh/2d/simple_plate/plaque.jl")
+include("gmsh/2d/simple_plate/quad_patch.jl")
+include("gmsh/2d/simple_plate/get_boundary.jl")
+include("gmsh/3d/simple_struct/build_reference_tetrahedron.jl")
 
-include("Plots/2D/plot_champ_scalaire.jl")
-include("Plots/2D/plot_structure_with_centroids.jl")
-include("Plots/3D/build_periodic_node_pairs.jl")
-include("Plots/3D/visualize_periodic_pairs.jl")
+include("plots/2d/plot_champ_scalaire.jl")
+include("plots/2d/plot_structure_with_centroids.jl")
+include("plots/3d/build_periodic_node_pairs.jl")
+include("plots/3d/visualize_periodic_pairs.jl")
 
-include("Contact/Formulation for unilateral contac/spectral_strain_decomposition.jl")
+include("contact/unilateral_contact/spectral_strain_decomposition.jl")
 
 include("exports.jl")
 
