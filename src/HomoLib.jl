@@ -139,11 +139,23 @@ include("analytical_model/analytical_bound.jl")
 include("shape_functions/shapes_interpolation.jl")
 include("quadrature/quadrature.jl")
 
-include("assembler/assemble.jl")
+# Assemblage (ex assembler/assemble.jl, découpé sans modification)
+include("assembler/Precompute_data.jl")
+include("assembler/material_model.jl")
+include("assembler/transform_boundary.jl")
+include("assembly/dofs_and_storage.jl")
+include("assembly/element_matrices.jl")
+include("assembly/global_assembly.jl")
+include("loads/force_types.jl")
+include("loads/boundary_loads.jl")
+include("loads/element_forces.jl")
+include("loads/point_forces.jl")
+# assembly/blocks_piezo_desactive.jl : ancien code entièrement commenté, non inclus
+include("physics/stokes.jl")
 include("assembler/degenerated_elements.jl")
 include("assembler/acoustics.jl")
 include("solve/solver.jl")
-# stokes.jl removed — Stokes assembly integrated into assemble.jl, BC helpers into solver.jl
+# Assemblage Stokes : assembly/global_assembly.jl ; carte DDL et utilitaires : physics/stokes.jl ; CL : solve/solver.jl
 include("compute_properties/effective_properties.jl")
 
 include("gmsh/2d/plate_inclusion/generate_transfinite_plate_with_inclusions.jl")
