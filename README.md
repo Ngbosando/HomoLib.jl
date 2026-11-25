@@ -22,9 +22,9 @@ C_eff = compute_effective_C(volume_fraction, n_inclusions, order, shape, element
 ```
 
 ## Examples
-* [Statistical analysis of composite materials with convergence studies.](https://github.com/Ngbosando/HomoLib.jl/blob/main/Example/sensitivity_analysis.md)
-* [SIMP method for cantilever beam optimization (based on Sigmund's 99-line code).](https://github.com/Ngbosando/HomoLib.jl/blob/main/Example/topology_optimization_guide.md)
-* [Validation of stress analysis (Kirsch solution for a perforated plate) and poroelastic homogenization with comparison to analytical estimates](https://github.com/Ngbosando/HomoLib.jl/blob/main/Example/stress_homogenization_example.md)
+* [Statistical analysis of composite materials with convergence studies.](https://github.com/Ngbosando/HomoLib.jl/blob/main/examples/sensitivity_analysis.md)
+* [SIMP method for cantilever beam optimization (based on Sigmund's 99-line code).](https://github.com/Ngbosando/HomoLib.jl/blob/main/examples/topology_optimization_guide.md)
+* [Validation of stress analysis (Kirsch solution for a perforated plate) and poroelastic homogenization with comparison to analytical estimates](https://github.com/Ngbosando/HomoLib.jl/blob/main/examples/stress_homogenization_example.md)
 
 
 ## Features

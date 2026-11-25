@@ -64,9 +64,9 @@ function reference_volume(shape::Symbol)::Float64
         :Quad4 => 4.0,
         :Quad9 => 4.0,
         :Quad16 => 4.0,
-        :Tet4 => 1.0,
-        :Tet10 => 1.0,
-        :Tet20 => 1.0,
+        :Tet4 => 1/6,   # tétraèdre de référence (0,0,0),(1,0,0),(0,1,0),(0,0,1)
+        :Tet10 => 1/6,   # tétraèdre de référence (0,0,0),(1,0,0),(0,1,0),(0,0,1)
+        :Tet20 => 1/6,   # tétraèdre de référence (0,0,0),(1,0,0),(0,1,0),(0,0,1)
         :Hex8 => 8.0,
         :Hex27 => 8.0,
         :Hex64 => 8.0,

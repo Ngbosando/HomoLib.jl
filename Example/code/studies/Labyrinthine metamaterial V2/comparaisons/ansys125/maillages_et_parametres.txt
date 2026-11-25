@@ -1,5 +1,0 @@
-Solide commun : 64501 nœuds, 15800 prismes Pri15
-closed : 46597 nœuds et 21435 Tet10 ; 111098 nœuds combinés
-open : 56759 nœuds et 27656 Tet10 ; 121260 nœuds combinés
-Les CSV de chaque cas contiennent aussi les accélérations complexes et la phase.
-Le contrôle QZ/LU valide la résolution réduite. La convergence vers le modèle physique complet est distincte ; voir les métadonnées de chaque cas.

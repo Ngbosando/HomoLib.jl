@@ -1,1 +1,0 @@
-GBMS construite ; la convergence en ordre et en maillage est à vérifier.

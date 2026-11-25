@@ -1,5 +1,0 @@
-Ring 3 face-connected tetrahedron groups: [1184, 273]
-Groups 1/2 shared nodes: [97, 7, 96, 4]; coordinates: [0.12999999999999998 0.0 0.02133333333333332; 0.12999999999999998 0.0 0.0; 0.12999999999999998 0.0 0.010666666666666644; 0.12999999999999998 0.0 0.032]
-Shared-node affine dimension: 1 (1 = line, 2 = surface)
-Blade-only hinge rotation stiffness residual: 4.237683277152556e-18
-hinge_rotation is an analytical mechanism diagnostic, not an elastic mode.
