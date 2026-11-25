@@ -151,7 +151,7 @@ using Gmsh: gmsh
         xyz=refs[:Pri15]
         base=expand_degenerate_connectivity(:Hex20,:Pri15,collect(1:15))
         cube=HomoLib._HEX20_REFERENCE_NODES[1:8]
-        edges=HomoLib._HEX_CORNER_EDGES
+        edges=HomoLib.HEX_CORNER_EDGES
         edge_index=Dict(minmax(a,b)=>i for (i,(a,b)) in enumerate(edges))
         truth=reference_assembly(:Pri15,xyz)
         mat=HomoLib.ElasticMaterial(3;E=2.,ν=0.,ρ=3.)

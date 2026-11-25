@@ -3,7 +3,7 @@
 # Tetrahedral 
 # =============================================
 
-function _tet_nodes(::Val{P})::SVector{((P+1)*(P+2)*(P+3)÷6), NTuple{4,Int}} where {P}
+function tet_nodes(::Val{P})::SVector{((P+1)*(P+2)*(P+3)÷6), NTuple{4,Int}} where {P}
     N = (P + 1) * (P + 2) * (P + 3) ÷ 6
     nodes = MVector{N, NTuple{4,Int}}(undef)
     idx = 1
@@ -46,7 +46,7 @@ end
 
 function shape_functions_TetN(ξ_in::T, η_in::T, ζ_in::T, ::Val{P}) where {T<:Real, P}
     Nn = (P + 1) * (P + 2) * (P + 3) ÷ 6
-    nodes = _tet_nodes(Val(P))                     # SVector{Nn, NTuple{4,Int}}
+    nodes = tet_nodes(Val(P))                     # SVector{Nn, NTuple{4,Int}}
 
     # ensure arithmetic stays in T
     oneT = one(T)

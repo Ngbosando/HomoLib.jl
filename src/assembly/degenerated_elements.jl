@@ -1,22 +1,22 @@
 # Connectivity normalization is performed before geometric precomputation.
 # Repeated node IDs describe a collapse; coincident coordinates are never merged.
 
-const _HEX_CORNER_EDGES = ((1,2),(2,3),(3,4),(4,1),(5,6),(6,7),(7,8),(8,5),(1,5),(2,6),(3,7),(4,8))
-const _HEX_GMSH_EDGES = ((1,2),(1,4),(1,5),(2,3),(2,6),(3,4),(3,7),(4,8),(5,6),(5,8),(6,7),(7,8))
-const _HEX_FACES = ((1,4,3,2),(5,6,7,8),(1,2,6,5),(2,3,7,6),(3,4,8,7),(4,1,5,8))
-const _QUAD_EDGES = ((1,2),(2,3),(3,4),(4,1))
-const _PRI15_EDGES = ((1,2),(1,3),(1,4),(2,3),(2,5),(3,6),(4,5),(4,6),(5,6))
-const _NATIVE_ELEMENT_SIZE = Dict(:Quad4=>4,:Quad8=>8,:Hex8=>8,:Hex20=>20,
+const HEX_CORNER_EDGES = ((1,2),(2,3),(3,4),(4,1),(5,6),(6,7),(7,8),(8,5),(1,5),(2,6),(3,7),(4,8))
+const HEX_GMSH_EDGES = ((1,2),(1,4),(1,5),(2,3),(2,6),(3,4),(3,7),(4,8),(5,6),(5,8),(6,7),(7,8))
+const HEX_FACES = ((1,4,3,2),(5,6,7,8),(1,2,6,5),(2,3,7,6),(3,4,8,7),(4,1,5,8))
+const QUAD_EDGES = ((1,2),(2,3),(3,4),(4,1))
+const PRI15_EDGES = ((1,2),(1,3),(1,4),(2,3),(2,5),(3,6),(4,5),(4,6),(5,6))
+const NATIVE_ELEMENT_SIZE = Dict(:Quad4=>4,:Quad8=>8,:Hex8=>8,:Hex20=>20,
     :Tri3=>3,:Tri6=>6,:Tet4=>4,:Tet10=>10,:Pri6=>6,:Pri15=>15,:Pri18=>18,:Pyr5=>5)
 
-function _has_repeated_nodes(row)
+function has_repeated_nodes(row)
     for a in 1:length(row)-1, b in a+1:length(row)
         row[a]==row[b] && return true
     end
     return false
 end
 
-function _reduced_face(vertices)
+function reduced_face(vertices)
     face=Int[]
     for n in vertices
         (isempty(face) || last(face)!=n) && push!(face,n)
@@ -26,7 +26,7 @@ function _reduced_face(vertices)
     return face
 end
 
-function _edge_midpoints(corners,row,edges)
+function edge_midpoints(corners,row,edges)
     mids=Dict{Tuple{Int,Int},Int}()
     for (k,(a,b)) in enumerate(edges)
         na,nb=corners[a],corners[b]; mid=row[length(corners)+k]
@@ -44,14 +44,14 @@ function _edge_midpoints(corners,row,edges)
     return mids
 end
 
-function _quadratic_connectivity(target,vertices,mids)
+function quadratic_connectivity(target,vertices,mids)
     if target==:Tet10
         # Existing HomoLib tetrahedra use barycentric lattice order, not Gmsh.
         return [maximum(p)==2 ? vertices[findfirst(==(2),p)] :
-            mids[minmax((vertices[i] for i in findall(==(1),p))...)] for p in _tet_nodes(Val(2))]
+            mids[minmax((vertices[i] for i in findall(==(1),p))...)] for p in tet_nodes(Val(2))]
     end
-    edges=target==:Pri15 ? _PRI15_EDGES : target==:Hex20 ? _HEX_GMSH_EDGES :
-        target==:Tri6 ? ((1,2),(2,3),(3,1)) : target==:Quad8 ? _QUAD_EDGES :
+    edges=target==:Pri15 ? PRI15_EDGES : target==:Hex20 ? HEX_GMSH_EDGES :
+        target==:Tri6 ? ((1,2),(2,3),(3,1)) : target==:Quad8 ? QUAD_EDGES :
         throw(ArgumentError("Unsupported quadratic target $target"))
     return vcat(vertices,[mids[minmax(vertices[a],vertices[b])] for (a,b) in edges])
 end
@@ -67,36 +67,36 @@ Quadratic pyramids, dropped midside nodes and folded topology are rejected.
 """
 function normalize_degenerate_connectivity(parent::Symbol,row::AbstractVector{<:Integer};ordering=:ansys)
     ordering in (:ansys,:gmsh,:native) || throw(ArgumentError("Unknown node ordering: $ordering"))
-    expected=get(_NATIVE_ELEMENT_SIZE,parent,0)
+    expected=get(NATIVE_ELEMENT_SIZE,parent,0)
     expected>0 || throw(ArgumentError("Unsupported parent element $parent"))
     length(row)==expected || throw(ArgumentError("$parent requires $expected slots"))
     all(>(0),row) || throw(ArgumentError("Node IDs must be positive; dropped nodes are unsupported"))
     input=Int.(row)
     if !(parent in (:Quad4,:Quad8,:Hex8,:Hex20))
-        _has_repeated_nodes(input) && throw(ArgumentError("Collapse from $parent is not supported"))
+        has_repeated_nodes(input) && throw(ArgumentError("Collapse from $parent is not supported"))
         return (;element_type=parent,connectivity=input,source_positions=collect(1:length(input)))
     end
     nc=parent in (:Quad4,:Quad8) ? 4 : 8
     # Only legacy Hex8 uses tensor-product (lexicographic) native ordering.
     corners=parent==:Hex8 && ordering==:native ? input[[1,2,4,3,5,6,8,7]] : input[1:nc]
     quadratic=parent in (:Quad8,:Hex20)
-    edges=nc==4 ? _QUAD_EDGES : ordering==:ansys ? _HEX_CORNER_EDGES : _HEX_GMSH_EDGES
-    mids=quadratic ? _edge_midpoints(corners,input,edges) : Dict{Tuple{Int,Int},Int}()
+    edges=nc==4 ? QUAD_EDGES : ordering==:ansys ? HEX_CORNER_EDGES : HEX_GMSH_EDGES
+    mids=quadratic ? edge_midpoints(corners,input,edges) : Dict{Tuple{Int,Int},Int}()
     if nc==4
-        vertices=_reduced_face(corners)
+        vertices=reduced_face(corners)
         length(vertices) in (3,4) || throw(ArgumentError("Unsupported quadrilateral collapse"))
         target=length(vertices)==3 ? (quadratic ? :Tri6 : :Tri3) : parent
-        conn=quadratic ? _quadratic_connectivity(target,vertices,mids) : vertices
+        conn=quadratic ? quadratic_connectivity(target,vertices,mids) : vertices
     else
         ncorner=length(unique(corners))
         if ncorner==8
             target=parent
-            conn=quadratic ? _quadratic_connectivity(:Hex20,corners,mids) : corners[[1,2,4,3,5,6,8,7]]
+            conn=quadratic ? quadratic_connectivity(:Hex20,corners,mids) : corners[[1,2,4,3,5,6,8,7]]
         else
             faces=Vector{Int}[]
             facekeys=Set{Tuple}()
-            for pattern in _HEX_FACES
-                face=_reduced_face(corners[collect(pattern)])
+            for pattern in HEX_FACES
+                face=reduced_face(corners[collect(pattern)])
                 length(face)>=3 || continue
                 key=Tuple(sort(face))
                 key in facekeys && continue
@@ -108,7 +108,7 @@ function normalize_degenerate_connectivity(parent::Symbol,row::AbstractVector{<:
                 base=first(triangles)
                 bottom=base[[1,3,2]]
                 top=only(filter(f->isempty(intersect(f,bottom)),triangles))
-                graph=Set(minmax(corners[a],corners[b]) for (a,b) in _HEX_CORNER_EDGES if corners[a]!=corners[b])
+                graph=Set(minmax(corners[a],corners[b]) for (a,b) in HEX_CORNER_EDGES if corners[a]!=corners[b])
                 upper=[only([n for n in top if minmax(n,b) in graph]) for b in bottom]
                 vertices=vcat(bottom,upper)
                 target=quadratic ? :Pri15 : :Pri6
@@ -124,7 +124,7 @@ function normalize_degenerate_connectivity(parent::Symbol,row::AbstractVector{<:
             else
                 throw(ArgumentError("Unsupported hexahedral collapse ($ncorner corner nodes)"))
             end
-            conn=quadratic ? _quadratic_connectivity(target,vertices,mids) : vertices
+            conn=quadratic ? quadratic_connectivity(target,vertices,mids) : vertices
         end
     end
     length(unique(conn))==length(conn) || throw(ArgumentError("Normalized connectivity still contains repeated nodes"))
@@ -134,37 +134,37 @@ end
 """Expand a supported native element into repeated-node ANSYS/Gmsh parent slots."""
 function expand_degenerate_connectivity(parent::Symbol,target::Symbol,row::AbstractVector{<:Integer};ordering=:ansys)
     ordering in (:ansys,:gmsh,:native) || throw(ArgumentError("Unknown node ordering: $ordering"))
-    expected=get(_NATIVE_ELEMENT_SIZE,target,0)
+    expected=get(NATIVE_ELEMENT_SIZE,target,0)
     expected>0 && length(row)==expected || throw(ArgumentError("Invalid target connectivity for $target"))
-    all(>(0),row) && !_has_repeated_nodes(row) || throw(ArgumentError("Target must have distinct positive node IDs"))
+    all(>(0),row) && !has_repeated_nodes(row) || throw(ArgumentError("Target must have distinct positive node IDs"))
     quadratic=parent in (:Quad8,:Hex20)
     if parent in (:Quad4,:Quad8) && target in (:Tri3,:Tri6)
         quadratic==(target==:Tri6) || throw(ArgumentError("Parent and target orders differ"))
         vertices=Int.(row[1:3]);corners=vertices[[1,2,3,3]]
         targetedges=((1,2),(2,3),(3,1))
         mids=quadratic ? Dict(minmax(vertices[a],vertices[b])=>Int(row[3+i]) for (i,(a,b)) in enumerate(targetedges)) : Dict{Tuple{Int,Int},Int}()
-        edges=_QUAD_EDGES
+        edges=QUAD_EDGES
     elseif parent in (:Hex8,:Hex20) && target in (:Pri6,:Pri15,:Tet4,:Tet10,:Pyr5)
         quadratic==(target in (:Pri15,:Tet10)) || throw(ArgumentError("Parent and target orders differ"))
         if target in (:Pri6,:Pri15)
             vertices=Int.(row[1:6]);corners=vertices[[1,2,3,3,4,5,6,6]]
-            mids=quadratic ? Dict(minmax(vertices[a],vertices[b])=>Int(row[6+i]) for (i,(a,b)) in enumerate(_PRI15_EDGES)) : Dict{Tuple{Int,Int},Int}()
+            mids=quadratic ? Dict(minmax(vertices[a],vertices[b])=>Int(row[6+i]) for (i,(a,b)) in enumerate(PRI15_EDGES)) : Dict{Tuple{Int,Int},Int}()
         elseif target==:Pyr5
             vertices=Int.(row);corners=vertices[[1,2,3,4,5,5,5,5]]
             mids=Dict{Tuple{Int,Int},Int}()
         else
-            vertices=target==:Tet4 ? Int.(row) : [Int(row[findfirst(==(ntuple(k->k==i ? 2 : 0,4)),_tet_nodes(Val(2)))]) for i in 1:4]
+            vertices=target==:Tet4 ? Int.(row) : [Int(row[findfirst(==(ntuple(k->k==i ? 2 : 0,4)),tet_nodes(Val(2)))]) for i in 1:4]
             corners=vertices[[1,2,3,3,4,4,4,4]]
             mids=Dict{Tuple{Int,Int},Int}()
             if quadratic
-                for (j,p) in enumerate(_tet_nodes(Val(2)))
+                for (j,p) in enumerate(tet_nodes(Val(2)))
                     maximum(p)==2 && continue
                     ids=findall(==(1),p)
                     mids[minmax(vertices[ids[1]],vertices[ids[2]])]=Int(row[j])
                 end
             end
         end
-        edges=ordering==:ansys ? _HEX_CORNER_EDGES : _HEX_GMSH_EDGES
+        edges=ordering==:ansys ? HEX_CORNER_EDGES : HEX_GMSH_EDGES
     else
         throw(ArgumentError("Unsupported expansion: $target → $parent"))
     end

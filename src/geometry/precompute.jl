@@ -64,7 +64,7 @@ function precompute_geometric_data(
             "but spatial_dim=$spatial_dim.",
         )
 
-    any(_has_repeated_nodes,eachrow(connectivity)) &&
+    any(has_repeated_nodes,eachrow(connectivity)) &&
         throw(ArgumentError("Repeated node indices require normalization: use normalize_degenerate_mesh or assemble_degenerate_KMF before precomputation"))
 
     reference_dim = element_reference_dimension(element_type)
