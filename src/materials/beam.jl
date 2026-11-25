@@ -163,8 +163,8 @@ function BeamMaterial3D(;
         size(Mbeam) == (6, 6) ||
             error("Beam generalized inertia M must have size 6×6.")
 
-        _check_symmetric_matrix(Cbeam, "Beam generalized stiffness C")
-        _check_symmetric_matrix(Mbeam, "Beam generalized inertia M")
+        check_symmetric_matrix(Cbeam, "Beam generalized stiffness C")
+        check_symmetric_matrix(Mbeam, "Beam generalized inertia M")
 
         selected_symmetry = something(symmetry, :general)
 
@@ -209,7 +209,7 @@ function BeamMaterial3D(;
     κ2f > 0.0 || error("Beam shear factor κ2 must be positive.")
     κ3f > 0.0 || error("Beam shear factor κ3 must be positive.")
 
-    Gf, νf = _resolve_beam_shear_modulus(Ef, G, ν)
+    Gf, νf = resolve_beam_shear_modulus(Ef, G, ν)
 
     As2f = As2 === nothing ? κ2f * Af : Float64(As2)
     As3f = As3 === nothing ? κ3f * Af : Float64(As3)
@@ -240,7 +240,7 @@ function BeamMaterial3D(;
         Mbeam = Matrix{Float64}(M)
         size(Mbeam) == (6, 6) ||
             error("Beam generalized inertia M must have size 6×6.")
-        _check_symmetric_matrix(Mbeam, "Beam generalized inertia M")
+        check_symmetric_matrix(Mbeam, "Beam generalized inertia M")
     end
 
     selected_symmetry = something(symmetry, :isotropic)

@@ -222,7 +222,7 @@ function compute_element_contribution!(
     e_tensor_T = transpose(e_tensor)
     Bv_e = B_e.voigt_gradient_operator
     Gs_e = B_e.vector_gradient_operator
-    _sym = getfield(mat, :symmetry)
+    sym = getfield(mat, :symmetry)
 
     @inbounds for qp in 1:NGP
 
@@ -234,7 +234,7 @@ function compute_element_contribution!(
 
         # Microscopic strain: ε = Bᵤ * Uᵤ
         mul!(prop_matrices.ε_qp_u, Bv, prop_matrices.Uu_sol)
-        if _sym === :out_of_plane
+        if sym === :out_of_plane
             # Add unit matrix M where M[4,4] = 1.0 
             prop_matrices.ε_qp_u[4, 4] += 1.0
         end
@@ -257,7 +257,7 @@ function compute_element_contribution!(
 
         # Electric field from electrical loading: E_ψ = Bᵩ * Vᵩ
         mul!(prop_matrices.E_qp_v, Gs, prop_matrices.Vϕ_sol)
-        if _sym === :out_of_plane
+        if sym === :out_of_plane
             # Add unit matrix D_k where D_k[3,3] = 1.0
             prop_matrices.E_qp_v[3, 3] += 1.0
         end

@@ -3,7 +3,7 @@ linspace_svector(::Type{T}, ::Val{P}) where {T, P} =
     SVector{P+1,T}(ntuple(j -> T(-1 + 2*(j-1)/P), P+1))
 
 # Triangle Bernstein basis and derivatives 
-function _triangle_bernstein(::Val{P}, ξ::T, η::T) where {P, T<:Real}
+function triangle_bernstein(::Val{P}, ξ::T, η::T) where {P, T<:Real}
     L1 = one(T) - ξ - η
     L2 = ξ
     L3 = η
@@ -56,7 +56,7 @@ function shapeFunctions_PrismN(ξ::T, η::T, ζ::T, ::Val{P}) where {P, T<:Real}
     Lζ, dLζ = lagrange_shape_functions(nodes_ζ, ζ)        # each SVector{P+1,T}
 
     # Triangle (order P) static basis
-    Ntri, dNtri_ξ, dNtri_η = _triangle_bernstein(Val(P), ξ, η)  # each SVector{Ntri,T}
+    Ntri, dNtri_ξ, dNtri_η = triangle_bernstein(Val(P), ξ, η)  # each SVector{Ntri,T}
 
     Ntri_len = length(Ntri)
     NN = (P+1) * Ntri_len

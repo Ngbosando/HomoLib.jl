@@ -150,7 +150,7 @@ using Gmsh: gmsh
     @testset "All proper cube rotations of a collapsed quadratic wedge" begin
         xyz=refs[:Pri15]
         base=expand_degenerate_connectivity(:Hex20,:Pri15,collect(1:15))
-        cube=HomoLib._HEX20_REFERENCE_NODES[1:8]
+        cube=HomoLib.HEX20_REFERENCE_NODES[1:8]
         edges=HomoLib.HEX_CORNER_EDGES
         edge_index=Dict(minmax(a,b)=>i for (i,(a,b)) in enumerate(edges))
         truth=reference_assembly(:Pri15,xyz)

@@ -13,14 +13,14 @@ struct AcousticReferenceData{N,D,DN}
     gradient_products::Array{Float64,3}
 end
 
-const _acoustic_reference_cache = Dict{Tuple{Symbol,Int},Any}()
-const _acoustic_reference_lock = ReentrantLock()
-const _acoustic_elements = Dict(:Tet4=>(4,4,3,1/6), :Tet10=>(11,10,3,1/6),
+const acoustic_reference_cache = Dict{Tuple{Symbol,Int},Any}()
+const acoustic_reference_lock = ReentrantLock()
+const acoustic_elements = Dict(:Tet4=>(4,4,3,1/6), :Tet10=>(11,10,3,1/6),
     :Pri6=>(6,6,3,1.), :Pri15=>(18,15,3,1.), :Pri18=>(13,18,3,1.),
     :Tri3=>(2,3,2,1/2), :Tri6=>(9,6,2,1/2),
     :Quad4=>(3,4,2,4.), :Quad8=>(16,8,2,4.), :Quad9=>(10,9,2,4.))
 
-function _acoustic_reference(api, element_type, code, ::Val{N}, ::Val{D}, degree, measure) where {N,D}
+function build_acoustic_reference(api, element_type, code, ::Val{N}, ::Val{D}, degree, measure) where {N,D}
     coords,w=api.model.mesh.getIntegrationPoints(code,"Gauss$degree")
     _,values,_=api.model.mesh.getBasisFunctions(code,coords,"Lagrange")
     _,derivatives,_=api.model.mesh.getBasisFunctions(code,coords,"GradLagrange")
@@ -57,15 +57,15 @@ not HomoLib's historical barycentric Tet10 ordering.
 """
 function acoustic_reference(element_type::Symbol; integration_degree::Integer=7)
     integration_degree>0 || throw(ArgumentError("Positive integration degree required"))
-    spec=get(_acoustic_elements,element_type,nothing)
+    spec=get(acoustic_elements,element_type,nothing)
     isnothing(spec) && throw(ArgumentError("Unsupported acoustic element: $element_type"))
-    return lock(_acoustic_reference_lock) do
-        get!(_acoustic_reference_cache,(element_type,Int(integration_degree))) do
+    return lock(acoustic_reference_lock) do
+        get!(acoustic_reference_cache,(element_type,Int(integration_degree))) do
             code,n,d,measure=spec
             owned=gmsh.isInitialized()==0
             owned && gmsh.initialize()
             try
-                _acoustic_reference(gmsh,element_type,code,Val(n),Val(d),integration_degree,measure)
+                build_acoustic_reference(gmsh,element_type,code,Val(n),Val(d),integration_degree,measure)
             finally
                 owned && gmsh.finalize()
             end
@@ -75,7 +75,7 @@ end
 
 # Compatibility with existing Gmsh-based callers; no duplicate interpolation.
 function acoustic_reference(api,code::Integer,::Val{N},degree::Integer=7) where {N}
-    element_type=only(k for (k,v) in _acoustic_elements if v[1]==code && v[2]==N)
+    element_type=only(k for (k,v) in acoustic_elements if v[1]==code && v[2]==N)
     api === gmsh || throw(ArgumentError("Use the Gmsh API loaded by HomoLib"))
     return acoustic_reference(element_type;integration_degree=degree)
 end
@@ -102,7 +102,7 @@ struct AcousticSurfaceData{N,R}
     normal::Vector{SVector{3,Float64}}
 end
 
-function _acoustic_mesh_arrays(connectivity,xyz,n)
+function acoustic_mesh_arrays(connectivity,xyz,n)
     size(xyz,2)==3 || throw(DimensionMismatch("Three coordinate columns required"))
     size(connectivity,2)==n || throw(DimensionMismatch("Expected $n nodes per element"))
     all(isfinite,xyz) || throw(ArgumentError("Nonfinite coordinates"))
@@ -114,7 +114,7 @@ function _acoustic_mesh_arrays(connectivity,xyz,n)
     return c,x
 end
 
-function _acoustic_affine(X,ref,J,tolerance)
+function acoustic_affine(X,ref,J,tolerance)
     point=X*ref.N[1];base=ref.points[1]
     scale=maximum(abs,X .- point)
     limit=tolerance*max(scale,eps(Float64))
@@ -137,16 +137,16 @@ function precompute_acoustic_volume(element_type::Symbol,connectivity,xyz;
     geometry in (:auto,:quadrature) || throw(ArgumentError("Unknown geometry policy"))
     affine_tolerance>0 || throw(ArgumentError("Positive affine tolerance required"))
     ref=acoustic_reference(element_type;integration_degree)
-    return _precompute_acoustic_volume(ref,connectivity,xyz,geometry,affine_tolerance)
+    return compute_acoustic_volume_data(ref,connectivity,xyz,geometry,affine_tolerance)
 end
 
-function _precompute_acoustic_volume(ref::AcousticReferenceData{N,3},connectivity,xyz,geometry,tol) where {N}
-    c,x=_acoustic_mesh_arrays(connectivity,xyz,N);ne=size(c,1)
+function compute_acoustic_volume_data(ref::AcousticReferenceData{N,3},connectivity,xyz,geometry,tol) where {N}
+    c,x=acoustic_mesh_arrays(connectivity,xyz,N);ne=size(c,1)
     affine=falses(ne);it=Vector{SMatrix{3,3,Float64,9}}(undef,ne);dj=zeros(ne)
     for e in 1:ne
         X=acoustic_coordinates(x,view(c,e,:),Val(N));J=X*transpose(ref.D[1])
         jac=det(J);jac>1e-20 || throw(ArgumentError("Nonpositive acoustic Jacobian in element $e"))
-        affine[e]=geometry==:auto && _acoustic_affine(X,ref,J,tol)
+        affine[e]=geometry==:auto && acoustic_affine(X,ref,J,tol)
         it[e]=transpose(inv(J));dj[e]=jac
     end
     return AcousticVolumeData{N,typeof(ref)}(ref,c,x,affine,it,dj)
@@ -157,16 +157,16 @@ function precompute_acoustic_surface(element_type::Symbol,connectivity,xyz;
     geometry in (:auto,:quadrature) || throw(ArgumentError("Unknown geometry policy"))
     affine_tolerance>0 || throw(ArgumentError("Positive affine tolerance required"))
     ref=acoustic_reference(element_type;integration_degree)
-    return _precompute_acoustic_surface(ref,connectivity,xyz,geometry,affine_tolerance)
+    return compute_acoustic_surface_data(ref,connectivity,xyz,geometry,affine_tolerance)
 end
 
-function _precompute_acoustic_surface(ref::AcousticReferenceData{N,2},connectivity,xyz,geometry,tol) where {N}
-    c,x=_acoustic_mesh_arrays(connectivity,xyz,N);ne=size(c,1);affine=falses(ne)
+function compute_acoustic_surface_data(ref::AcousticReferenceData{N,2},connectivity,xyz,geometry,tol) where {N}
+    c,x=acoustic_mesh_arrays(connectivity,xyz,N);ne=size(c,1);affine=falses(ne)
     normals=Vector{SVector{3,Float64}}(undef,ne)
     for e in 1:ne
         X=acoustic_coordinates(x,view(c,e,:),Val(N));J=X*transpose(ref.D[1])
         n=cross(J[:,1],J[:,2]);norm(n)>1e-20 || throw(ArgumentError("Degenerate acoustic face $e"))
-        normals[e]=n;affine[e]=geometry==:auto && _acoustic_affine(X,ref,J,tol)
+        normals[e]=n;affine[e]=geometry==:auto && acoustic_affine(X,ref,J,tol)
     end
     return AcousticSurfaceData{N,typeof(ref)}(ref,c,x,affine,normals)
 end
@@ -185,9 +185,9 @@ end
 
 function acoustic_element_matrices!(work::AcousticVolumeWorkspace,data::AcousticVolumeData{N},e;
         stretching=nothing) where {N}
-    return _acoustic_element_matrices!(work,data,e,stretching)
+    return acoustic_element_kernel!(work,data,e,stretching)
 end
-function _acoustic_element_matrices!(work,data::AcousticVolumeData{N},e,stretching) where {N}
+function acoustic_element_kernel!(work,data::AcousticVolumeData{N},e,stretching) where {N}
     H,M,H0,M0=work.H,work.M,work.H0,work.M0;ref=data.reference
     fill!(H,0);fill!(M,0);fill!(H0,0);fill!(M0,0)
     if isnothing(stretching) && data.affine[e]
@@ -221,11 +221,11 @@ function _acoustic_element_matrices!(work,data::AcousticVolumeData{N},e,stretchi
     return volume,minjac
 end
 
-function _acoustic_chunk(data::AcousticVolumeData,rows,stretching)
+function acoustic_chunk(data::AcousticVolumeData,rows,stretching)
     index_type=size(data.xyz,1)<=typemax(Int32) ? Int32 : Int
-    return _acoustic_chunk(data,rows,stretching,index_type)
+    return acoustic_chunk(data,rows,stretching,index_type)
 end
-function _acoustic_chunk(data::AcousticVolumeData{N},rows,stretching,::Type{TI}) where {N,TI}
+function acoustic_chunk(data::AcousticVolumeData{N},rows,stretching,::Type{TI}) where {N,TI}
     work=AcousticVolumeWorkspace(data;stretching);n=size(data.xyz,1)
     entries=N*(N+1)÷2*length(rows);I=Vector{TI}(undef,entries);J=similar(I)
     hv=Vector{eltype(work.H)}(undef,entries);m0=Vector{Float64}(undef,entries)
@@ -233,7 +233,7 @@ function _acoustic_chunk(data::AcousticVolumeData{N},rows,stretching,::Type{TI})
     h0=isnothing(stretching) ? hv : similar(m0)
     k=0;volume=0.;minjac=Inf
     for e in rows
-        v,jac=_acoustic_element_matrices!(work,data,e,stretching)
+        v,jac=acoustic_element_kernel!(work,data,e,stretching)
         volume+=v;minjac=min(minjac,jac)
         @inbounds for b in 1:N,a in 1:b
             k+=1;I[k],J[k]=minmax(data.connectivity[e,a],data.connectivity[e,b])
@@ -248,13 +248,13 @@ function _acoustic_chunk(data::AcousticVolumeData{N},rows,stretching,::Type{TI})
         H0=isnothing(stretching) ? H : sparse(I,J,h0,n,n),volume,min_jacobian=minjac)
 end
 
-function _merge_acoustic_blocks(a,b,stretching)
+function merge_acoustic_blocks(a,b,stretching)
     H=a.H+b.H;M0=a.M0+b.M0
     return (;H,M=isnothing(stretching) ? M0 : a.M+b.M,M0,
         H0=isnothing(stretching) ? H : a.H0+b.H0,volume=a.volume+b.volume,
         min_jacobian=min(a.min_jacobian,b.min_jacobian))
 end
-_acoustic_symmetric(A)=A+sparse(transpose(A))-spdiagm(0=>Vector(diag(A)))
+acoustic_symmetric(A)=A+sparse(transpose(A))-spdiagm(0=>Vector(diag(A)))
 
 """
     assemble_acoustic(data; chunk_size=1024, stretching=nothing, progress=nothing)
@@ -278,18 +278,18 @@ function assemble_acoustic(blocks::Tuple;chunk_size::Integer=1024,stretching=not
     for data in blocks
         for start in 1:chunk_size:size(data.connectivity,1)
             rows=start:min(start+chunk_size-1,size(data.connectivity,1))
-            block=_acoustic_chunk(data,rows,stretching);level=0
+            block=acoustic_chunk(data,rows,stretching);level=0
             isnothing(parts) && (parts=Dict{Int,typeof(block)}())
-            while haskey(parts,level);block=_merge_acoustic_blocks(pop!(parts,level),block,stretching);level+=1;end
+            while haskey(parts,level);block=merge_acoustic_blocks(pop!(parts,level),block,stretching);level+=1;end
             parts[level]=block;done+=length(rows)
             isnothing(progress) || progress(done,total)
         end
     end
     result=pop!(parts,minimum(keys(parts)))
-    for level in sort!(collect(keys(parts)));result=_merge_acoustic_blocks(result,pop!(parts,level),stretching);end
-    H=_acoustic_symmetric(result.H);M0=_acoustic_symmetric(result.M0)
-    return (;H,M=isnothing(stretching) ? M0 : _acoustic_symmetric(result.M),M0,
-        H0=isnothing(stretching) ? H : _acoustic_symmetric(result.H0),volume=result.volume,
+    for level in sort!(collect(keys(parts)));result=merge_acoustic_blocks(result,pop!(parts,level),stretching);end
+    H=acoustic_symmetric(result.H);M0=acoustic_symmetric(result.M0)
+    return (;H,M=isnothing(stretching) ? M0 : acoustic_symmetric(result.M),M0,
+        H0=isnothing(stretching) ? H : acoustic_symmetric(result.H0),volume=result.volume,
         min_jacobian=result.min_jacobian)
 end
 
@@ -326,7 +326,7 @@ end
 
 """One-face convenience integral. Reuse SurfaceData/Workspace for repeated calls."""
 function acoustic_face_integral(xyz,ids,ref::AcousticReferenceData{N,2}) where {N}
-    data=_precompute_acoustic_surface(ref,reshape(Int.(ids),1,N),xyz,:auto,1e-11)
+    data=compute_acoustic_surface_data(ref,reshape(Int.(ids),1,N),xyz,:auto,1e-11)
     work=AcousticSurfaceWorkspace(data);area,flux=acoustic_face_integral!(work,data,1)
     return (;Q=work.Q,normal_mass=work.normal_mass,area,flux)
 end
@@ -337,7 +337,7 @@ function assemble_acoustic_boundary(blocks::Tuple;node_map=nothing,n_dofs=nothin
     isempty(blocks) && throw(ArgumentError("No boundary blocks"))
     map=isnothing(node_map) ? collect(1:size(first(blocks).xyz,1)) : node_map
     n=isnothing(n_dofs) ? maximum(map;init=0) : n_dofs
-    return _assemble_acoustic_faces(blocks,map,n,nothing,nothing,0,chunk_size)
+    return assemble_acoustic_faces(blocks,map,n,nothing,nothing,0,chunk_size)
 end
 
 """
@@ -355,11 +355,11 @@ assemble_fsi(data::AcousticSurfaceData;kwargs...)=assemble_fsi((data,);kwargs...
 function assemble_fsi(blocks::Tuple;solid_node_map,pressure_node_map,solid_dof_map,
         solid_dofs=maximum(solid_dof_map;init=0),pressure_dofs=maximum(pressure_node_map;init=0),chunk_size=256)
     isempty(blocks) && throw(ArgumentError("No FSI blocks"))
-    return _assemble_acoustic_faces(blocks,pressure_node_map,pressure_dofs,
+    return assemble_acoustic_faces(blocks,pressure_node_map,pressure_dofs,
         solid_node_map,solid_dof_map,solid_dofs,chunk_size)
 end
 
-function _acoustic_face_chunk(data::AcousticSurfaceData{N},rows,pmap,np,smap,dmap,ns) where {N}
+function acoustic_face_chunk(data::AcousticSurfaceData{N},rows,pmap,np,smap,dmap,ns) where {N}
     fsi=!isnothing(smap);work=AcousticSurfaceWorkspace(data)
     I=Int[];J=Int[];values=Float64[];sizehint!(values,length(rows)*N*N*(fsi ? 3 : 1))
     sizehint!(I,length(rows)*N*N*(fsi ? 3 : 1));sizehint!(J,length(rows)*N*N*(fsi ? 3 : 1))
@@ -388,7 +388,7 @@ function _acoustic_face_chunk(data::AcousticSurfaceData{N},rows,pmap,np,smap,dma
     return (;matrix=sparse(I,J,values,fsi ? ns : np,np),area,flux,matched=length(rows))
 end
 
-function _assemble_acoustic_faces(blocks,pmap,np,smap,dmap,ns,chunk_size)
+function assemble_acoustic_faces(blocks,pmap,np,smap,dmap,ns,chunk_size)
     chunk_size>0 && np>=0 && ns>=0 || throw(ArgumentError("Invalid face assembly sizes"))
     fsi=!isnothing(smap);parts=nothing
     for data in blocks
@@ -396,7 +396,7 @@ function _assemble_acoustic_faces(blocks,pmap,np,smap,dmap,ns,chunk_size)
         fsi && length(smap)!=size(data.xyz,1) && throw(DimensionMismatch("Solid node map"))
         fsi && any(n->n>0 && 3n>length(dmap),smap) && throw(DimensionMismatch("Solid displacement map"))
         for start in 1:chunk_size:size(data.connectivity,1)
-            value=_acoustic_face_chunk(data,start:min(start+chunk_size-1,size(data.connectivity,1)),pmap,np,smap,dmap,ns)
+            value=acoustic_face_chunk(data,start:min(start+chunk_size-1,size(data.connectivity,1)),pmap,np,smap,dmap,ns)
             isnothing(parts) && (parts=Dict{Int,typeof(value)}());level=0
             while haskey(parts,level)
                 old=pop!(parts,level)

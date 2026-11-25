@@ -101,7 +101,7 @@ function apply_bc_modifier!(K_in::SparseMatrixCSC, F_in::Vector{Float64}, U_in::
 end
 
 # Stokes BC dispatches are defined in Assembler/stokes.jl (included after this file)
-# since they depend on gidx() and _apply_dirichlet_sym!() defined there.
+# since they depend on gidx() and apply_dirichlet_sym!() defined there.
 
 # Periodic constraint application
 function apply_periodic_problem!(K::SparseMatrixCSC, f::Vector{Float64}, u::Vector{Float64}, bc::PeriodicBC)
@@ -138,7 +138,7 @@ end
 function apply_dirichlet_problem!(K::SparseMatrixCSC, f::Vector{<:Number}, bc::DirichletBC; map=nothing)
     # Stokes DOF-map path: delegate to helper defined in stokes.jl
     if map !== nothing
-        return _stokes_dirichlet_problem!(K, f, bc, map)
+        return stokes_dirichlet_problem!(K, f, bc, map)
     end
 
     # Generic path (non-Stokes)
@@ -357,11 +357,11 @@ end
 # ─────────────────────────────────────────────────────────────
 
 """
-    _apply_dirichlet_sym!(K, F, dofs, vals)
+    apply_dirichlet_sym!(K, F, dofs, vals)
 
 Symmetric Dirichlet elimination (row + column zeroing).
 """
-function _apply_dirichlet_sym!(
+function apply_dirichlet_sym!(
         K::SparseMatrixCSC,
         F::Vector{Float64},
         dofs::Vector{Int},
@@ -398,11 +398,11 @@ function _apply_dirichlet_sym!(
 end
 
 """
-    _stokes_dirichlet_problem!(K, F, bc, sm)
+    stokes_dirichlet_problem!(K, F, bc, sm)
 
 Apply Dirichlet BCs using the Stokes DOF map with symmetric elimination.
 """
-function _stokes_dirichlet_problem!(
+function stokes_dirichlet_problem!(
         K::SparseMatrixCSC,
         F::Vector{Float64},
         bc::DirichletBC,
@@ -421,7 +421,7 @@ function _stokes_dirichlet_problem!(
         end
     end
 
-    _apply_dirichlet_sym!(K, F, constrained_dofs, constrained_vals)
+    apply_dirichlet_sym!(K, F, constrained_dofs, constrained_vals)
     return K, F
 end
 
@@ -432,7 +432,7 @@ function apply_bc_modifier!(
         U_in::Vector{Float64}, bc::StokesDirichletBC)
     K_out = copy(K_in)
     F_out = copy(F_in)
-    _apply_dirichlet_sym!(K_out, F_out, bc.dofs, bc.vals)
+    apply_dirichlet_sym!(K_out, F_out, bc.dofs, bc.vals)
     return K_out, F_out, U_in
 end
 

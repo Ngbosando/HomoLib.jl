@@ -124,7 +124,7 @@ function k_iso(dim::Int, k::Real)
     K
 end
 
-function _check_symmetric_matrix(
+function check_symmetric_matrix(
         A::AbstractMatrix{<:Real},
         name::AbstractString;
         rtol::Real=1.0e-10,
@@ -135,7 +135,7 @@ function _check_symmetric_matrix(
     nothing
 end
 
-function _resolve_beam_shear_modulus(E::Float64, G, ν)
+function resolve_beam_shear_modulus(E::Float64, G, ν)
     if G === nothing && ν === nothing
         error("Provide either G or ν for the isotropic beam constructor.")
     end

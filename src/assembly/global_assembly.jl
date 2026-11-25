@@ -56,14 +56,14 @@ function assemble_system_matrices!(
     scalar_dofs = Ns > 0 ? Vector{Int}(undef, NN) : nothing
 
     # Stokes-specific: pressure DOFs (only corner nodes for P2/P1)
-    _is_stokes = materials[1] isa StokesMaterial
-    p_node_indices = _is_stokes ? pressure_nodes_indices(NN, D) : Int[]
+    is_stokes = materials[1] isa StokesMaterial
+    p_node_indices = is_stokes ? pressure_nodes_indices(NN, D) : Int[]
     n_p_local = length(p_node_indices)
     pressure_dofs = n_p_local > 0 ? Vector{Int}(undef, n_p_local) : nothing
     # Total velocity DOFs = D * num_nodes, pressure DOFs start after
-    Nu_total = _is_stokes ? D * size(nodes, 1) : 0
+    Nu_total = is_stokes ? D * size(nodes, 1) : 0
     # Build node → pressure index map (0 if node has no pressure DOF)
-    p1_map = if _is_stokes
+    p1_map = if is_stokes
         n_nodes = size(nodes, 1)
         corner_nodes = sort!(unique(vec(connectivity[:, p_node_indices])))
        map = zeros(Int, n_nodes)
@@ -327,16 +327,16 @@ function assemble_KMF(
     phase_to_material_idx = Dict{Int, Int}(phase => i for (i, phase) in enumerate(unique_phases))
     material_indices_per_element = [phase_to_material_idx[p] for p in connect_elem_phase]
 
-    # Function barrier: call _assemble_KMF_inner with mat0 as concrete type
+    # Function barrier: call assemble_KMF_inner with mat0 as concrete type
     # so Julia specializes all downstream calls.
     mat0 = materials[1]
-    return _assemble_KMF_inner(mat0, connectivity, nodes, materials, dim, geom,
+    return assemble_KMF_inner(mat0, connectivity, nodes, materials, dim, geom,
                                material_indices_per_element, mass_type,
                                NodalForces, PointForces, BoundaryFace, body_force)
 end
 
 # Inner function — Julia will specialize on the concrete type of mat0
-function _assemble_KMF_inner(
+function assemble_KMF_inner(
     mat0::MatType, connectivity::Matrix{Int}, nodes::Matrix{Float64},
     materials::Vector{<:AbstractMaterial}, dim::Int, geom::GeometricData,
     material_indices_per_element::Vector{Int}, mass_type::Symbol,

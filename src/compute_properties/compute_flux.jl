@@ -351,8 +351,8 @@ function recover_element_fields!(
     
     C = getfield(mat, :C)
     B_voigt_e = B_e.voigt_gradient_operator
-    _dim = getfield(mat, :dim)::Int
-    _dpn = get_dofs_per_node(mat)::Int
+    dim = getfield(mat, :dim)::Int
+    dpn = get_dofs_per_node(mat)::Int
 
     @inbounds for qp in 1:NGP
         dV = abs(jacs[qp, e][1]) * shp.weights[qp]
@@ -368,7 +368,7 @@ function recover_element_fields!(
         # Compute pressure at quadrature point
         pressure_qp = 0.0
         for a in 1:NN
-            node_idx = (a-1)*_dpn + _dim + 1
+            node_idx = (a-1)*dpn + dim + 1
             if node_idx <= length(recovery_matrices.elem_sol)
                 pressure_qp += N[a] * recovery_matrices.elem_sol[node_idx] #dont work need to correct it 
             end

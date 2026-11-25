@@ -1,8 +1,8 @@
 # Quadratic serendipity elements. Node order: Gmsh 16 / 17 / 18.
 # Existing tensor-product Hex8/Hex27 orderings are intentionally preserved.
 
-const _QUAD8_SIGNS = ((-1,-1),(1,-1),(1,1),(-1,1))
-const _HEX20_REFERENCE_NODES = (
+const QUAD8_SIGNS = ((-1,-1),(1,-1),(1,1),(-1,1))
+const HEX20_REFERENCE_NODES = (
     (-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
     (-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1),
     (0,-1,-1),(-1,0,-1),(-1,-1,0),(1,0,-1),
@@ -12,12 +12,12 @@ const _HEX20_REFERENCE_NODES = (
 
 # Keep stack-friendly storage for ordinary FE scalars and support boxed scalars
 # (e.g. BigFloat) without mutable StaticArrays, which require isbits elements.
-@inline _serendipity_work(::Val{N}, ::Type{T}) where {N,T} =
+@inline serendipity_work(::Val{N}, ::Type{T}) where {N,T} =
     isbitstype(T) ? MVector{N,T}(undef) : Vector{T}(undef,N)
 
 function shape_functions(::Quad8, x::T, y::T) where {T<:Real}
-    N=_serendipity_work(Val(8),T); Nx=_serendipity_work(Val(8),T); Ny=_serendipity_work(Val(8),T)
-    for (i,(sx,sy)) in enumerate(_QUAD8_SIGNS)
+    N=serendipity_work(Val(8),T); Nx=serendipity_work(Val(8),T); Ny=serendipity_work(Val(8),T)
+    for (i,(sx,sy)) in enumerate(QUAD8_SIGNS)
         a=1+sx*x; b=1+sy*y; d=sx*x+sy*y-1
         N[i]=a*b*d/4
         Nx[i]=sx*b*(d+a)/4
@@ -31,10 +31,10 @@ function shape_functions(::Quad8, x::T, y::T) where {T<:Real}
 end
 
 function shape_functions(::Hex20, x::T, y::T, z::T) where {T<:Real}
-    N=_serendipity_work(Val(20),T); Nx=_serendipity_work(Val(20),T)
-    Ny=_serendipity_work(Val(20),T); Nz=_serendipity_work(Val(20),T)
+    N=serendipity_work(Val(20),T); Nx=serendipity_work(Val(20),T)
+    Ny=serendipity_work(Val(20),T); Nz=serendipity_work(Val(20),T)
     for i in 1:8
-        sx,sy,sz=_HEX20_REFERENCE_NODES[i]
+        sx,sy,sz=HEX20_REFERENCE_NODES[i]
         a=1+sx*x; b=1+sy*y; c=1+sz*z; d=sx*x+sy*y+sz*z-2
         N[i]=a*b*c*d/8
         Nx[i]=sx*b*c*(d+a)/8
@@ -43,7 +43,7 @@ function shape_functions(::Hex20, x::T, y::T, z::T) where {T<:Real}
     end
     q=SVector(x,y,z)
     for i in 9:20
-        signs=_HEX20_REFERENCE_NODES[i]
+        signs=HEX20_REFERENCE_NODES[i]
         axis=findfirst(iszero,signs)
         p=one(T)
         for k in 1:3
@@ -66,8 +66,8 @@ end
 function shape_functions(::Pri15, xi::T, eta::T, z::T) where {T<:Real}
     L=SVector(one(T)-xi-eta,xi,eta)
     dx=SVector(-one(T),one(T),zero(T)); dy=SVector(-one(T),zero(T),one(T))
-    N=_serendipity_work(Val(15),T); Nx=_serendipity_work(Val(15),T)
-    Ny=_serendipity_work(Val(15),T); Nz=_serendipity_work(Val(15),T)
+    N=serendipity_work(Val(15),T); Nx=serendipity_work(Val(15),T)
+    Ny=serendipity_work(Val(15),T); Nz=serendipity_work(Val(15),T)
     for i in 1:3
         a=L[i]
         N[i]=a*(1-z)*(2a-2-z)/2; N[i+3]=a*(1+z)*(2a-2+z)/2
