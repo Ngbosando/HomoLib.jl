@@ -38,8 +38,7 @@
     - LinearAlgebra, SparseArrays, Statistics (standard library)
     - ForwardDiff, Parameters, StaticArrays
     - NLsolve, IterativeSolvers
-    - GeometryBasics, Tensors
-    - CairoMakie for visualization
+    - CairoMakie for visualization (extension HomoLibMakieExt, optional)
     - Gmsh for mesh generation
 
     # Examples
@@ -68,8 +67,6 @@ using Random
 using Gmsh: gmsh
 import FastGaussQuadrature.gausslegendre
 using LoopVectorization
-using GeometryBasics
-using CairoMakie
 
 abstract type AbstractMaterial end
 abstract type AbstractElementType end
@@ -174,10 +171,9 @@ include("gmsh/2d/simple_plate/quad_patch.jl")
 include("gmsh/2d/simple_plate/get_boundary.jl")
 include("gmsh/3d/simple_struct/build_reference_tetrahedron.jl")
 
-include("plots/2d/plot_champ_scalaire.jl")
-include("plots/2d/plot_structure_with_centroids.jl")
-include("plots/3d/build_periodic_node_pairs.jl")
-include("plots/3d/visualize_periodic_pairs.jl")
+include("plots/subdivision.jl")
+include("plots/plotting_api.jl")   # méthodes : ext/HomoLibMakieExt (après `using CairoMakie`)
+include("geometry/periodic_node_pairs.jl")
 
 include("contact/unilateral_contact/spectral_strain_decomposition.jl")
 
