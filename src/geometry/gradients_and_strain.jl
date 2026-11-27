@@ -1,5 +1,4 @@
-# geometry/gradients_and_strain.jl — Gradients physiques, gradient scalaire, déformations du continu
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Gradients physiques, gradient scalaire, déformations du continu
 
 # =============================================================================
 # Physical-gradient computation

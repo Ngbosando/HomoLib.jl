@@ -1,4 +1,4 @@
-# plots/subdivision.jl — subdivision des éléments d'ordre élevé en sous-éléments linéaires (calcul pur)
+# Subdivision des éléments d'ordre élevé en sous-éléments linéaires (calcul pur)
 # (extrait de plots/2d/plot_champ_scalaire.jl, sans modification)
 
 

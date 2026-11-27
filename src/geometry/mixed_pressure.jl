@@ -1,5 +1,4 @@
-# geometry/mixed_pressure.jl — Éléments de pression (formulations mixtes) et noeuds de référence
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Éléments de pression (formulations mixtes) et noeuds de référence
 
 # =============================================================================
 # Pressure element support for mixed formulations

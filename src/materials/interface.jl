@@ -1,5 +1,4 @@
-# materials/interface.jl — Interface générique et affichage
-# (extrait de assembler/material_model.jl, sans modification)
+# Interface générique et affichage
 
 # -----------------------------------------------------------------------------
 # Generic material interface

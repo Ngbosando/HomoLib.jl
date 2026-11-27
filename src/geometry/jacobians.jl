@@ -1,5 +1,4 @@
-# geometry/jacobians.jl — Jacobiens élémentaires et gradients de référence
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Jacobiens élémentaires et gradients de référence
 
 # =============================================================================
 # Element Jacobian computation

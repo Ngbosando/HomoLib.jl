@@ -157,12 +157,12 @@ include("loads/force_types.jl")
 include("loads/boundary_loads.jl")
 include("loads/element_forces.jl")
 include("loads/point_forces.jl")
-# assembly/blocks_piezo_desactive.jl : ancien code entièrement commenté, non inclus
+# blocks_piezo_desactive.jl : ancien code entièrement commenté, non inclus
 include("physics/stokes.jl")
 include("assembly/degenerated_elements.jl")
 include("physics/acoustics.jl")
 include("solve/solver.jl")
-# Assemblage Stokes : assembly/global_assembly.jl ; carte DDL et utilitaires : physics/stokes.jl ; CL : solve/solver.jl
+
 include("compute_properties/effective_properties.jl")
 
 include("gmsh/2d/plate_inclusion/generate_transfinite_plate_with_inclusions.jl")
@@ -172,7 +172,7 @@ include("gmsh/2d/simple_plate/get_boundary.jl")
 include("gmsh/3d/simple_struct/build_reference_tetrahedron.jl")
 
 include("plots/subdivision.jl")
-include("plots/plotting_api.jl")   # méthodes : ext/HomoLibMakieExt (après `using CairoMakie`)
+include("plots/plotting_api.jl")   
 include("geometry/periodic_node_pairs.jl")
 
 include("contact/unilateral_contact/spectral_strain_decomposition.jl")

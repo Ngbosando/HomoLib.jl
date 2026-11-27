@@ -1,5 +1,4 @@
-# loads/element_forces.jl — Forces élémentaires
-# (extrait de assembler/assemble.jl, sans modification)
+# Forces élémentaires
 
 # Element force computation
 function compute_element_force!(

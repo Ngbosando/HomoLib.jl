@@ -1,5 +1,4 @@
-# loads/boundary_loads.jl — Faces de bord, normales, dilatation thermique, tractions
-# (extrait de assembler/assemble.jl, sans modification)
+# Faces de bord, normales, dilatation thermique, tractions
 
 # Preprocessing boundary
 function preprocess_boundary_faces(BoundaryFace,

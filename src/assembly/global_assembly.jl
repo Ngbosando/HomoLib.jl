@@ -1,5 +1,4 @@
-# assembly/global_assembly.jl — Assemblage global (K, M, F)
-# (extrait de assembler/assemble.jl, sans modification)
+# Assemblage global (K, M, F)
 
 # Assembly Logic
 
@@ -335,7 +334,7 @@ function assemble_KMF(
                                NodalForces, PointForces, BoundaryFace, body_force)
 end
 
-# Inner function — Julia will specialize on the concrete type of mat0
+# Inner function 
 function assemble_KMF_inner(
     mat0::MatType, connectivity::Matrix{Int}, nodes::Matrix{Float64},
     materials::Vector{<:AbstractMaterial}, dim::Int, geom::GeometricData,

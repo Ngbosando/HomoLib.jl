@@ -1,5 +1,4 @@
-# materials/types.jl — Étiquettes physiques et matériaux continus
-# (extrait de assembler/material_model.jl, sans modification)
+# Étiquettes physiques et matériaux continus
 
 # -----------------------------------------------------------------------------
 # Physics and differential-operator tags

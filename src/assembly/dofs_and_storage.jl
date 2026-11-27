@@ -1,5 +1,4 @@
-# assembly/dofs_and_storage.jl — Alias de types, utilitaires DDL, stockage des matrices élémentaires
-# (extrait de assembler/assemble.jl, sans modification)
+# Alias de types, utilitaires DDL, stockage des matrices élémentaires
 
 const FESD{NN,NGP,D,T} = FiniteElementShapeData{NN,NGP,D,T}
 const BElem{T} = BAtElem{<:DifferentialOperatorStorage{T}}
@@ -98,6 +97,7 @@ nnz_K_per_elem(::ThermalMaterial, NN::Int)           = NN^2
 nnz_K_per_elem(mat::PiezoelectricMaterial, NN::Int)  = (mat.dim * NN + NN)^2
 nnz_K_per_elem(mat::PoroelasticMaterial, NN::Int)    = (mat.dim * NN)^2
 nnz_K_per_elem(::BeamMaterial3D, NN::Int)            = (6 * NN)^2
+
 function nnz_K_per_elem(mat::StokesMaterial, NN::Int)
     n_p = pressure_element_nnodes_from_dim(NN, mat.dim)
     n_v = mat.dim * NN

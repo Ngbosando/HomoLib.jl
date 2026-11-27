@@ -1,7 +1,3 @@
-# API publique de HomoLib.
-# Les autres fonctions restent accessibles avec `HomoLib.nom` ou `using HomoLib: nom`.
-# Toute modification de cette liste doit aussi être reportée dans test/public_api_test.jl.
-
 # Types d'éléments
 export Quad8,
        Hex20,

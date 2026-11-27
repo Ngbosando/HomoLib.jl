@@ -1,5 +1,4 @@
-# loads/force_types.jl — Types de forces et de tractions
-# (extrait de assembler/assemble.jl, sans modification)
+# Types de forces et de tractions
 
 # Force Computation
 

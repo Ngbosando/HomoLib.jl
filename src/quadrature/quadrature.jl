@@ -57,9 +57,9 @@ include("Tet_quadrature.jl")
 """
 
 function lookup_element(sym::Symbol)
-elem = get(ELEMENT_SYMBOL_MAP, sym, nothing)
-elem === nothing && error("Unsupported element type: $sym")
-return elem
+    elem = get(ELEMENT_SYMBOL_MAP, sym, nothing)
+    elem === nothing && error("Unsupported element type: $sym")
+    return elem
 end
 
 eldim(::LinearElement)        = Val(1)

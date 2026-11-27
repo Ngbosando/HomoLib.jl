@@ -1,5 +1,5 @@
-# geometry/data_structures.jl — Structures de données géométriques et dimensions des éléments
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Structures de données géométriques et dimensions des éléments
+
 
 # =============================================================================
 # Data structures

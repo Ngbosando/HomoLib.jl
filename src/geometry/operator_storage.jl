@@ -1,5 +1,5 @@
-# geometry/operator_storage.jl — Allocation et précalcul des opérateurs différentiels
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Allocation et précalcul des opérateurs différentiels
+
 
 # =============================================================================
 # Differential-operator allocation and precomputation

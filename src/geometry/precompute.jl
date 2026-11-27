@@ -1,5 +1,4 @@
-# geometry/precompute.jl — Point d entrée du précalcul et fonctions de forme
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Point d entrée du précalcul et fonctions de forme
 
 # =============================================================================
 # Main precomputation entry point

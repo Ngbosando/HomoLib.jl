@@ -1,5 +1,5 @@
-# loads/point_forces.jl — Forces ponctuelles et redimensionnement
-# (extrait de assembler/assemble.jl, sans modification)
+# Forces ponctuelles et redimensionnement
+
 
 # Point force computation
 function apply_point_forces!(F::Vector{Float64}, PF::Dict{Int,<:AbstractVector{<:Real}}, dofs_per_node::Int)

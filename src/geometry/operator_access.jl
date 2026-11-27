@@ -1,6 +1,4 @@
-# geometry/operator_access.jl — Accès aux opérateurs élémentaires
-# (extrait de assembler/Precompute_data.jl, sans modification)
-
+# Accès aux opérateurs élémentaires
 # =============================================================================
 # Access to element operators
 # =============================================================================

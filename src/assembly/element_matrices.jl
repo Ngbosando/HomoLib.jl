@@ -1,5 +1,4 @@
-# assembly/element_matrices.jl — Calcul des matrices de rigidité élémentaires
-# (extrait de assembler/assemble.jl, sans modification)
+# Calcul des matrices de rigidité élémentaires
 
 # Element stiffness Computation
 

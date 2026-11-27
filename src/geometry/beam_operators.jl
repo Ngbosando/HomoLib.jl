@@ -1,5 +1,5 @@
-# geometry/beam_operators.jl — Opérateurs de poutre spatiale
-# (extrait de assembler/Precompute_data.jl, sans modification)
+# Opérateurs de poutre 
+
 
 # =============================================================================
 # Spatial beam operators

@@ -1,5 +1,4 @@
 # Scalar pressure FEM and conforming fluid/structure interfaces.
-# No geometry, physical groups, filenames or study parameters belong here.
 
 """Reference interpolation and integrated moments, reusable across meshes."""
 struct AcousticReferenceData{N,D,DN}
@@ -49,7 +48,7 @@ end
 """
     acoustic_reference(element_type; integration_degree=7)
 
-Cached Gmsh-order Lagrange interpolation and reference integrals. Gmsh is
+Gmsh-order Lagrange interpolation and reference integrals. Gmsh is
 needed only to create the reference tables, not during assembly. An existing
 Gmsh session is preserved; an internally owned session is finalized on error.
 Treat the returned tables as read-only. Tet10 follows Gmsh node ordering,
@@ -130,7 +129,7 @@ Precompute pressure interpolation, reference moments and compact geometry.
 reference tensors. `:quadrature` always evaluates isoparametric Jacobians.
 Curved/warped elements automatically use that general path. No gradients for
 all elements/Gauss points are retained. Rebuild after changing coordinates or
-connectivity, which must remain unchanged while this object is reused.
+connectivity.
 """
 function precompute_acoustic_volume(element_type::Symbol,connectivity,xyz;
         integration_degree=7,geometry=:auto,affine_tolerance=1e-11)

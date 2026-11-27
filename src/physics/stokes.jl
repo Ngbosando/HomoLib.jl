@@ -1,5 +1,4 @@
-# physics/stokes.jl — Stokes : carte des DDL et utilitaires de test
-# (extrait de assembler/assemble.jl, sans modification)
+# Stokes : carte des DDL et utilitaires de test
 
 # Stokes DOF Map (fieldwise block layout)
 # ─────────────────────────────────────────────────────────────

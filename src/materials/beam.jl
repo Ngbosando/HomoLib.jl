@@ -1,5 +1,4 @@
-# materials/beam.jl — Matériau de poutre 3D
-# (extrait de assembler/material_model.jl, sans modification)
+# Matériau de poutre 3D
 
 # -----------------------------------------------------------------------------
 # General three-dimensional beam constitutive material

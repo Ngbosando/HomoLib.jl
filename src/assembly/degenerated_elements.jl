@@ -1,5 +1,3 @@
-# Connectivity normalization is performed before geometric precomputation.
-# Repeated node IDs describe a collapse; coincident coordinates are never merged.
 
 const HEX_CORNER_EDGES = ((1,2),(2,3),(3,4),(4,1),(5,6),(6,7),(7,8),(8,5),(1,5),(2,6),(3,7),(4,8))
 const HEX_GMSH_EDGES = ((1,2),(1,4),(1,5),(2,3),(2,6),(3,4),(3,7),(4,8),(5,6),(5,8),(6,7),(7,8))

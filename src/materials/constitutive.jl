@@ -1,8 +1,7 @@
-# materials/constitutive.jl — Fonctions constitutives et constructeurs
-# (extrait de assembler/material_model.jl, sans modification)
+# Fonctions constitutives et constructeurs
 
 # -----------------------------------------------------------------------------
-# Constitutive helper functions
+# Constitutive functions
 # -----------------------------------------------------------------------------
 
 """

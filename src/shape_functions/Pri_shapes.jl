@@ -40,7 +40,7 @@ function triangle_bernstein(::Val{P}, ξ::T, η::T) where {P, T<:Real}
     return SVector{Ntri,T}(N), SVector{Ntri,T}(dN_ξ), SVector{Ntri,T}(dN_η)
 end
 
-# Identity reordering placeholder 
+# Identity reordering  
 function gmsh_ordering_prism(::Val{P}) where {P}
     Ntri = (P+1)*(P+2) ÷ 2
     NN   = (P+1) * Ntri
